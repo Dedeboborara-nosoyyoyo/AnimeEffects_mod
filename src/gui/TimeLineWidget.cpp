@@ -239,7 +239,7 @@ void TimeLineWidget::onTreeViewUpdated(QTreeWidgetItem* aTopNode) { mInner->upda
 
 void TimeLineWidget::onScrollUpdated(int aValue) {
     this->verticalScrollBar()->setValue(aValue);
-    mVerticalScrollValue = aValue;
+    mVerticalScrollValue = this->verticalScrollBar()->value();
     updateCamera();
 }
 
