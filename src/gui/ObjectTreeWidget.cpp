@@ -1548,7 +1548,8 @@ void ObjectTreeWidget::rowsInserted(const QModelIndex& aParent, int aStart, int 
 
 void ObjectTreeWidget::scrollContentsBy(int aDx, int aDy) {
     QTreeWidget::scrollContentsBy(aDx, aDy);
-    onScrollUpdated(scrollHeight());
+    if (aDy != 0)
+        onScrollUpdated(scrollHeight());
 }
 
 void ObjectTreeWidget::enterEvent(QEvent* aEvent) {

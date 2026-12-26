@@ -230,6 +230,8 @@ core::Frame TimeLineEditorWidget::frameAtPixelOffset(core::Frame aFrame, int aPi
     return core::Frame(mEditor->pixelToFrame(mEditor->frameToPixel(aFrame.get()) + aPixelOffset));
 }
 
+int TimeLineEditorWidget::maxFramePixel() const { return mEditor->frameToPixel(mEditor->maxFrame()); }
+
 int TimeLineEditorWidget::maxFrame() const { return mEditor->maxFrame(); }
 
 int TimeLineEditorWidget::zoomValue() const { return mEditor->zoomValue(); }

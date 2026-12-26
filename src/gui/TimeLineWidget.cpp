@@ -351,8 +351,10 @@ void TimeLineWidget::mouseMoveEvent(QMouseEvent* aEvent) {
                 (scrollBar->maximum() - scrollBar->minimum()) / mPanSliderTravel;
             if (option.upsideDown)
                 valueDelta = -valueDelta;
+            const int trackEndScroll = qMax(0, mInner->maxFramePixel() - viewport()->width());
+            const int maximumScroll = qMin(scrollBar->maximum(), trackEndScroll);
             const int value = qBound(
-                scrollBar->minimum(), mPanStartScrollValue + qRound(valueDelta), scrollBar->maximum()
+                scrollBar->minimum(), mPanStartScrollValue + qRound(valueDelta), maximumScroll
             );
             scrollBar->setSliderPosition(value);
         }
