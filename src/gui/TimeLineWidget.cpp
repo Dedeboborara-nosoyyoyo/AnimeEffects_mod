@@ -106,6 +106,12 @@ void TimeLineWidget::endQuickFlip() {
     mIsQuickFlipping = false;
     if (!(currentFrame() == mQuickFlipStartFrame))
         setFrame(mQuickFlipStartFrame);
+    if (mTimer.isActive()) {
+        mBeginFrame = currentFrame();
+        mLastFrame = currentFrame();
+        mElapsed.restart();
+        mTimer.setInterval(static_cast<int>(getOneFrameTime()));
+    }
     mAnimator.resume();
 }
 
