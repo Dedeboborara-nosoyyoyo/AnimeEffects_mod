@@ -288,6 +288,8 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
     mMovingCanvasByMiddleMouseButton(false),
     mIsAdjustingBrushRadius(false),
     mIsSuppressingBrushStroke(false),
+    mIsQuickFlipping(false),
+    mQuickFlipStartX(0),
     mBrushRadiusDragRemainder(0),
     mDevicePixelRatio(1.0) {
     this->setObjectName(QStringLiteral("MainDisplayWidget"));
@@ -994,6 +996,13 @@ void MainDisplayWidget::resizeGL(int w, int h) {
 }
 
 void MainDisplayWidget::mouseMoveEvent(QMouseEvent* aEvent) {
+    if (mIsQuickFlipping) {
+        if (aEvent->buttons().testFlag(Qt::LeftButton))
+            onQuickFlipMoved(aEvent->pos().x() - mQuickFlipStartX);
+        aEvent->accept();
+        return;
+    }
+
     const bool hoverActive = aEvent->modifiers().testFlag(Qt::AltModifier);
     const bool hoverChanged = mLayerHoverActive != hoverActive || mLayerHoverPosition != aEvent->pos();
     mLayerHoverActive = hoverActive;
@@ -1090,6 +1099,11 @@ void MainDisplayWidget::updateLayerHover() {
 
 bool MainDisplayWidget::eventFilter(QObject* aObject, QEvent* aEvent) {
     Q_UNUSED(aObject);
+    if (mIsQuickFlipping &&
+        (aEvent->type() == QEvent::ApplicationDeactivate || aEvent->type() == QEvent::WindowDeactivate)) {
+        mIsQuickFlipping = false;
+        onQuickFlipFinished();
+    }
     if (mLayerHoverActive &&
         ((aEvent->type() == QEvent::KeyRelease && static_cast<QKeyEvent*>(aEvent)->key() == Qt::Key_Alt) ||
          aEvent->type() == QEvent::ApplicationDeactivate || aEvent->type() == QEvent::WindowDeactivate)) {
@@ -1102,6 +1116,14 @@ bool MainDisplayWidget::eventFilter(QObject* aObject, QEvent* aEvent) {
 }
 
 void MainDisplayWidget::mousePressEvent(QMouseEvent* aEvent) {
+    if (aEvent->button() == Qt::LeftButton && aEvent->modifiers() == Qt::ControlModifier) {
+        mIsQuickFlipping = true;
+        mQuickFlipStartX = aEvent->pos().x();
+        onQuickFlipStarted();
+        aEvent->accept();
+        return;
+    }
+
     if (aEvent->button() == Qt::LeftButton && aEvent->modifiers().testFlag(Qt::AltModifier)) {
         mLayerHoverActive = true;
         mLayerHoverPosition = aEvent->pos();
@@ -1153,6 +1175,14 @@ void MainDisplayWidget::mousePressEvent(QMouseEvent* aEvent) {
 }
 
 void MainDisplayWidget::mouseReleaseEvent(QMouseEvent* aEvent) {
+    if (mIsQuickFlipping && aEvent->button() == Qt::LeftButton) {
+        mIsQuickFlipping = false;
+        onQuickFlipMoved(aEvent->pos().x() - mQuickFlipStartX);
+        onQuickFlipFinished();
+        aEvent->accept();
+        return;
+    }
+
     if (mRenderInfo) {
         if (mAbstractCursor.setMouseRelease(aEvent, mRenderInfo->camera)) {
             if (!mIsSuppressingBrushStroke || mIsAdjustingBrushRadius) {

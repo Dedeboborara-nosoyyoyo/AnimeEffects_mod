@@ -280,6 +280,9 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
         ViaPoint& via = mViaPoint;
 
         disp.onFFDBrushRadiusAdjust.connect(&tool, &ToolWidget::adjustFFDBrushRadiusBySteps);
+        disp.onQuickFlipStarted.connect(&timeLine, &TimeLineWidget::beginQuickFlip);
+        disp.onQuickFlipMoved.connect(&timeLine, &TimeLineWidget::updateQuickFlip);
+        disp.onQuickFlipFinished.connect(&timeLine, &TimeLineWidget::endQuickFlip);
 
         driver.onVisualUpdated.connect(&disp, &MainDisplayWidget::onVisualUpdated);
         tool.onVisualUpdated.connect(&disp, &MainDisplayWidget::onVisualUpdated);

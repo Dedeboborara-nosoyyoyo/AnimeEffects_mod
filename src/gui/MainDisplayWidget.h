@@ -65,6 +65,9 @@ public:
     void onProjectAttributeUpdated();
     util::Signaler<void(int)> onFFDBrushRadiusAdjust;
     util::Signaler<void(core::ObjectNode*)> onLayerSelectionRequested;
+    util::Signaler<void()> onQuickFlipStarted;
+    util::Signaler<void(int)> onQuickFlipMoved;
+    util::Signaler<void()> onQuickFlipFinished;
 
 private:
     class GLContextAccessor: public gl::ContextAccessor {
@@ -148,6 +151,8 @@ private:
     bool mMovingCanvasByMiddleMouseButton;
     bool mIsAdjustingBrushRadius;
     bool mIsSuppressingBrushStroke;
+    bool mIsQuickFlipping;
+    int mQuickFlipStartX;
     int mBrushRadiusDragRemainder;
     double mDevicePixelRatio;
 };

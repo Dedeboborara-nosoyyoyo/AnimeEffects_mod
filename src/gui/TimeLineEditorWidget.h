@@ -75,6 +75,7 @@ public:
     QSize getEditorSize() const;
 
     core::Frame currentFrame() const;
+    core::Frame frameAtPixelOffset(core::Frame aFrame, int aPixelOffset) const;
     int maxFrame() const;
     int zoomValue() const;
     void setZoomValue(int aValue);

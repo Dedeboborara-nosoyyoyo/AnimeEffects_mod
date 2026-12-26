@@ -33,6 +33,9 @@ public:
     void setPlayBackActivity(bool aIsActive);
     void setPlayBackLoop(bool aDoesLoop);
     void setFrame(core::Frame aFrame);
+    void beginQuickFlip();
+    void updateQuickFlip(int aPixelOffset);
+    void endQuickFlip();
     void setOnionSkinSettings(const OnionSkinSettings& aSettings);
     void jumpToStart();
     void jumpToEnd();
@@ -94,6 +97,8 @@ private:
     QElapsedTimer mElapsed;
     core::Frame mBeginFrame;
     core::Frame mLastFrame;
+    core::Frame mQuickFlipStartFrame;
+    bool mIsQuickFlipping;
     bool mDoesLoop;
     TimeLineBoundarySettings mBoundarySettings;
 };

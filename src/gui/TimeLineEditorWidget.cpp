@@ -226,6 +226,10 @@ void TimeLineEditorWidget::setTimeLineBoundarySettings(const TimeLineBoundarySet
 
 core::Frame TimeLineEditorWidget::currentFrame() const { return mEditor->currentFrame(); }
 
+core::Frame TimeLineEditorWidget::frameAtPixelOffset(core::Frame aFrame, int aPixelOffset) const {
+    return core::Frame(mEditor->pixelToFrame(mEditor->frameToPixel(aFrame.get()) + aPixelOffset));
+}
+
 int TimeLineEditorWidget::maxFrame() const { return mEditor->maxFrame(); }
 
 int TimeLineEditorWidget::zoomValue() const { return mEditor->zoomValue(); }

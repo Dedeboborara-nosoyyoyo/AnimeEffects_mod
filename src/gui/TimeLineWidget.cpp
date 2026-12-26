@@ -21,6 +21,8 @@ TimeLineWidget::TimeLineWidget(
     mElapsed(),
     mBeginFrame(),
     mLastFrame(),
+    mQuickFlipStartFrame(),
+    mIsQuickFlipping(false),
     mDoesLoop(false),
     mBoundarySettings() {
     mInner = new TimeLineEditorWidget(aViaPoint, this);
@@ -45,6 +47,7 @@ TimeLineWidget::TimeLineWidget(
 }
 
 void TimeLineWidget::setProject(core::Project* aProject) {
+    endQuickFlip();
     mProject.reset();
     if (aProject) {
         mProject = aProject->pointee();
@@ -79,6 +82,31 @@ void TimeLineWidget::setPlayBackLoop(bool aDoesLoop) { mDoesLoop = aDoesLoop; }
 void TimeLineWidget::setFrame(core::Frame aFrame) {
     mInner->setFrame(aFrame);
     onFrameUpdated();
+}
+
+void TimeLineWidget::beginQuickFlip() {
+    if (mIsQuickFlipping)
+        return;
+    mQuickFlipStartFrame = currentFrame();
+    mIsQuickFlipping = true;
+    mAnimator.suspend();
+}
+
+void TimeLineWidget::updateQuickFlip(int aPixelOffset) {
+    if (!mIsQuickFlipping)
+        return;
+    const core::Frame frame = mInner->frameAtPixelOffset(mQuickFlipStartFrame, aPixelOffset);
+    if (!(frame == currentFrame()))
+        setFrame(frame);
+}
+
+void TimeLineWidget::endQuickFlip() {
+    if (!mIsQuickFlipping)
+        return;
+    mIsQuickFlipping = false;
+    if (!(currentFrame() == mQuickFlipStartFrame))
+        setFrame(mQuickFlipStartFrame);
+    mAnimator.resume();
 }
 
 void TimeLineWidget::setOnionSkinSettings(const OnionSkinSettings& aSettings) {
