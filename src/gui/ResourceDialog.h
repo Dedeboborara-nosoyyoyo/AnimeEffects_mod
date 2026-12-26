@@ -11,6 +11,8 @@
 
 namespace gui {
 
+class ResourcePreviewWidget;
+
 class ResourceDialog: public EasyDialog {
     Q_OBJECT
 public:
@@ -29,9 +31,11 @@ private:
     virtual void keyReleaseEvent(QKeyEvent* aEvent);
 
     void onAddResourceTriggered(bool);
+    void updatePreview(const NodeList& aNodes);
     ViaPoint& mViaPoint;
     util::LinkPointer<core::Project> mProject;
     ResourceTreeWidget* mTree;
+    ResourcePreviewWidget* mPreview;
     NodeList mNodeList;
 };
 

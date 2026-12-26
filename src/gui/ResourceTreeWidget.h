@@ -27,6 +27,7 @@ public:
     void load(const QString& aFileName);
     void refreshResources();
     void updateTreeRootName(core::ResourceHolder& aHolder);
+    img::ResourceNode* currentSelectedImageNode() const;
     void onReloadActionTriggered(bool aIsTriggered);
     void onWatchTriggered(bool aIsTriggered);
     void onWatchRemoveTriggered(bool aIsTriggered);

@@ -181,6 +181,23 @@ QList<img::ResourceNode*> ResourceTreeWidget::findSelectingNodes() const {
     return nodes;
 }
 
+img::ResourceNode* ResourceTreeWidget::currentSelectedImageNode() const {
+    QTreeWidgetItem* item = currentItem();
+    if (item && item->isSelected()) {
+        res::Item* resourceItem = res::Item::cast(item);
+        if (resourceItem && resourceItem->node().data().hasImage())
+            return &resourceItem->node();
+    }
+
+    const QList<QTreeWidgetItem*> items = selectedItems();
+    for (auto selected = items.crbegin(); selected != items.crend(); ++selected) {
+        res::Item* resourceItem = res::Item::cast(*selected);
+        if (resourceItem && resourceItem->node().data().hasImage())
+            return &resourceItem->node();
+    }
+    return nullptr;
+}
+
 void ResourceTreeWidget::onItemSelectionChanged() {
     auto nodes = findSelectingNodes();
     onNodeSelectionChanged(nodes);
