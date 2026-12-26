@@ -41,7 +41,6 @@ public:
     util::Signaler<void(QTreeWidgetItem*)> onTreeViewUpdated;
     util::Signaler<void(core::ObjectNode*)> onSelectionChanged;
     util::Signaler<void(int)> onScrollUpdated;
-    util::Signaler<void(int)> onHorizontalPanRequested;
 
     // for Notifiers
     void notifyViewUpdated();
@@ -127,9 +126,12 @@ private:
     QAction* mExportCurrentFrameAction;
     QAction* mDeleteAction;
     bool mSpacePressed;
-    bool mPanningTimeline;
-    int mPanLastX;
+    bool mPanningHorizontalScrollBar;
+    int mPanStartX;
     int mPanStartY;
+    int mPanStartSliderLeft;
+    int mPanStartHorizontalScrollValue;
+    int mPanHorizontalSliderTravel;
     int mPanStartSliderTop;
     int mPanStartScrollValue;
     int mPanSliderTravel;

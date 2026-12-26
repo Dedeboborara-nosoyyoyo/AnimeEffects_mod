@@ -1,4 +1,9 @@
+#include <QApplication>
+#include <QEvent>
+#include <QKeyEvent>
 #include <QScrollBar>
+#include <QStyle>
+#include <QStyleOptionSlider>
 #include "gui/TimeLineWidget.h"
 #include "gui/PlayBackWidget.h"
 
@@ -17,6 +22,12 @@ TimeLineWidget::TimeLineWidget(
     mAbstractCursor(),
     mVerticalScrollValue(0),
     mHorizontalScrollValue(0),
+    mSpacePressed(false),
+    mPanningHorizontalScrollBar(false),
+    mPanStartX(0),
+    mPanStartSliderLeft(0),
+    mPanStartScrollValue(0),
+    mPanSliderTravel(0),
     mTimer(),
     mElapsed(),
     mBeginFrame(),
@@ -39,6 +50,7 @@ TimeLineWidget::TimeLineWidget(
     this->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     this->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     this->setMouseTracking(true);
+    qApp->installEventFilter(this);
     this->connect(&mTimer, &QTimer::timeout, this, &TimeLineWidget::onPlayBackUpdated);
 
     mGUIResources.onThemeChanged.connect(this, &TimeLineWidget::onThemeUpdated);
@@ -190,12 +202,6 @@ void TimeLineWidget::zoomAt(int aDelta, int aCursorX) {
     onZoomChanged(mInner->zoomValue());
 }
 
-void TimeLineWidget::panHorizontal(int aDelta) {
-    horizontalScrollBar()->setValue(horizontalScrollBar()->value() + aDelta);
-    mHorizontalScrollValue = horizontalScrollBar()->value();
-    updateCamera();
-}
-
 int TimeLineWidget::getFps() const { return mProject ? mProject->attribute().fps() : 60; }
 
 double TimeLineWidget::getOneFrameTime() const { return 1000.0 / getFps(); }
@@ -307,7 +313,52 @@ void TimeLineWidget::triggerOnTimeFormatChanged() {
 }
 
 //-------------------------------------------------------------------------------------------------
+bool TimeLineWidget::eventFilter(QObject* aObject, QEvent* aEvent) {
+    Q_UNUSED(aObject);
+    if (aEvent->type() == QEvent::KeyPress || aEvent->type() == QEvent::KeyRelease) {
+        const QKeyEvent* keyEvent = static_cast<QKeyEvent*>(aEvent);
+        if (keyEvent->key() == Qt::Key_Space && !keyEvent->isAutoRepeat())
+            mSpacePressed = aEvent->type() == QEvent::KeyPress;
+    } else if (aEvent->type() == QEvent::ApplicationDeactivate || aEvent->type() == QEvent::WindowDeactivate) {
+        mSpacePressed = false;
+        mPanningHorizontalScrollBar = false;
+    }
+    return false;
+}
+
 void TimeLineWidget::mouseMoveEvent(QMouseEvent* aEvent) {
+    if (mPanningHorizontalScrollBar && (aEvent->buttons() & Qt::LeftButton)) {
+        QScrollBar* scrollBar = horizontalScrollBar();
+        QStyleOptionSlider option;
+        option.initFrom(scrollBar);
+        option.orientation = Qt::Horizontal;
+        option.minimum = scrollBar->minimum();
+        option.maximum = scrollBar->maximum();
+        option.sliderPosition = scrollBar->sliderPosition();
+        option.sliderValue = scrollBar->value();
+        option.singleStep = scrollBar->singleStep();
+        option.pageStep = scrollBar->pageStep();
+        option.subControls = QStyle::SC_All;
+        option.upsideDown = (!scrollBar->invertedAppearance()) != scrollBar->invertedControls();
+        const QRect groove = scrollBar->style()->subControlRect(
+            QStyle::CC_ScrollBar, &option, QStyle::SC_ScrollBarGroove, scrollBar
+        );
+        if (mPanSliderTravel > 0 && scrollBar->maximum() > scrollBar->minimum()) {
+            const int requestedLeft = mPanStartSliderLeft + aEvent->pos().x() - mPanStartX;
+            const int sliderLeft = qBound(groove.left(), requestedLeft, groove.left() + mPanSliderTravel);
+            const int sliderOffset = sliderLeft - mPanStartSliderLeft;
+            qreal valueDelta = static_cast<qreal>(sliderOffset) *
+                (scrollBar->maximum() - scrollBar->minimum()) / mPanSliderTravel;
+            if (option.upsideDown)
+                valueDelta = -valueDelta;
+            const int value = qBound(
+                scrollBar->minimum(), mPanStartScrollValue + qRound(valueDelta), scrollBar->maximum()
+            );
+            scrollBar->setSliderPosition(value);
+        }
+        aEvent->accept();
+        return;
+    }
     QScrollArea::mouseMoveEvent(aEvent);
     if (mAbstractCursor.setMouseMove(aEvent, mCameraInfo)) {
         updateCursor(mAbstractCursor);
@@ -315,6 +366,33 @@ void TimeLineWidget::mouseMoveEvent(QMouseEvent* aEvent) {
 }
 
 void TimeLineWidget::mousePressEvent(QMouseEvent* aEvent) {
+    if (mSpacePressed && aEvent->button() == Qt::LeftButton &&
+        aEvent->pos().y() >= ctrl::TimeLineEditor::kTimeRulerHeight) {
+        QScrollBar* scrollBar = horizontalScrollBar();
+        QStyleOptionSlider option;
+        option.initFrom(scrollBar);
+        option.orientation = Qt::Horizontal;
+        option.minimum = scrollBar->minimum();
+        option.maximum = scrollBar->maximum();
+        option.sliderPosition = scrollBar->sliderPosition();
+        option.sliderValue = scrollBar->value();
+        option.singleStep = scrollBar->singleStep();
+        option.pageStep = scrollBar->pageStep();
+        option.subControls = QStyle::SC_All;
+        const QRect slider = scrollBar->style()->subControlRect(
+            QStyle::CC_ScrollBar, &option, QStyle::SC_ScrollBarSlider, scrollBar
+        );
+        const QRect groove = scrollBar->style()->subControlRect(
+            QStyle::CC_ScrollBar, &option, QStyle::SC_ScrollBarGroove, scrollBar
+        );
+        mPanningHorizontalScrollBar = true;
+        mPanStartX = aEvent->pos().x();
+        mPanStartSliderLeft = slider.left();
+        mPanStartScrollValue = scrollBar->value();
+        mPanSliderTravel = groove.width() - slider.width();
+        aEvent->accept();
+        return;
+    }
     QScrollArea::mousePressEvent(aEvent);
     if (mAbstractCursor.setMousePress(aEvent, mCameraInfo)) {
         updateCursor(mAbstractCursor);
@@ -322,6 +400,11 @@ void TimeLineWidget::mousePressEvent(QMouseEvent* aEvent) {
 }
 
 void TimeLineWidget::mouseReleaseEvent(QMouseEvent* aEvent) {
+    if (mPanningHorizontalScrollBar && aEvent->button() == Qt::LeftButton) {
+        mPanningHorizontalScrollBar = false;
+        aEvent->accept();
+        return;
+    }
     QScrollArea::mouseReleaseEvent(aEvent);
     if (mAbstractCursor.setMouseRelease(aEvent, mCameraInfo)) {
         updateCursor(mAbstractCursor);

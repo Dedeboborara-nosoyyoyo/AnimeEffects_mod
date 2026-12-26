@@ -60,9 +60,9 @@ public:
     void onSelectionChanged(core::ObjectNode* aRepresent);
     void onProjectAttributeUpdated();
     void triggerOnTimeFormatChanged();
-    void panHorizontal(int aDelta);
 
 private:
+    virtual bool eventFilter(QObject* aObject, QEvent* aEvent);
     virtual void mouseMoveEvent(QMouseEvent* aEvent);
     virtual void mousePressEvent(QMouseEvent* aEvent);
     virtual void mouseReleaseEvent(QMouseEvent* aEvent);
@@ -91,6 +91,12 @@ private:
     core::AbstractCursor mAbstractCursor;
     int mVerticalScrollValue;
     int mHorizontalScrollValue;
+    bool mSpacePressed;
+    bool mPanningHorizontalScrollBar;
+    int mPanStartX;
+    int mPanStartSliderLeft;
+    int mPanStartScrollValue;
+    int mPanSliderTravel;
 
     // for animation
     QTimer mTimer;

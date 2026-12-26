@@ -289,9 +289,12 @@ ObjectTreeWidget::ObjectTreeWidget(ViaPoint& aViaPoint, GUIResources& aResources
     mExportCurrentFrameAction(),
     mDeleteAction(),
     mSpacePressed(false),
-    mPanningTimeline(false),
-    mPanLastX(0),
+    mPanningHorizontalScrollBar(false),
+    mPanStartX(0),
     mPanStartY(0),
+    mPanStartSliderLeft(0),
+    mPanStartHorizontalScrollValue(0),
+    mPanHorizontalSliderTravel(0),
     mPanStartSliderTop(0),
     mPanStartScrollValue(0),
     mPanSliderTravel(0) {
@@ -1561,7 +1564,7 @@ bool ObjectTreeWidget::eventFilter(QObject* aWatched, QEvent* aEvent) {
 
 void ObjectTreeWidget::focusOutEvent(QFocusEvent* aEvent) {
     mSpacePressed = false;
-    mPanningTimeline = false;
+    mPanningHorizontalScrollBar = false;
     QTreeWidget::focusOutEvent(aEvent);
 }
 
@@ -1585,9 +1588,32 @@ void ObjectTreeWidget::keyReleaseEvent(QKeyEvent* aEvent) {
 
 void ObjectTreeWidget::mousePressEvent(QMouseEvent* aEvent) {
     if (aEvent->button() == Qt::LeftButton && mSpacePressed) {
-        mPanningTimeline = true;
-        mPanLastX = aEvent->pos().x();
+        mPanningHorizontalScrollBar = true;
+        mPanStartX = aEvent->pos().x();
         mPanStartY = aEvent->pos().y();
+
+        QScrollBar* horizontalBar = horizontalScrollBar();
+        QStyleOptionSlider horizontalOption;
+        horizontalOption.initFrom(horizontalBar);
+        horizontalOption.orientation = Qt::Horizontal;
+        horizontalOption.minimum = horizontalBar->minimum();
+        horizontalOption.maximum = horizontalBar->maximum();
+        horizontalOption.sliderPosition = horizontalBar->sliderPosition();
+        horizontalOption.sliderValue = horizontalBar->value();
+        horizontalOption.singleStep = horizontalBar->singleStep();
+        horizontalOption.pageStep = horizontalBar->pageStep();
+        horizontalOption.subControls = QStyle::SC_All;
+        horizontalOption.upsideDown =
+            (!horizontalBar->invertedAppearance()) != horizontalBar->invertedControls();
+        const QRect horizontalSlider = horizontalBar->style()->subControlRect(
+            QStyle::CC_ScrollBar, &horizontalOption, QStyle::SC_ScrollBarSlider, horizontalBar
+        );
+        const QRect horizontalGroove = horizontalBar->style()->subControlRect(
+            QStyle::CC_ScrollBar, &horizontalOption, QStyle::SC_ScrollBarGroove, horizontalBar
+        );
+        mPanStartSliderLeft = horizontalSlider.left();
+        mPanStartHorizontalScrollValue = horizontalBar->value();
+        mPanHorizontalSliderTravel = horizontalGroove.width() - horizontalSlider.width();
 
         QScrollBar* scrollBar = verticalScrollBar();
         QStyleOptionSlider option;
@@ -1617,12 +1643,38 @@ void ObjectTreeWidget::mousePressEvent(QMouseEvent* aEvent) {
 }
 
 void ObjectTreeWidget::mouseMoveEvent(QMouseEvent* aEvent) {
-    if (mPanningTimeline && (aEvent->buttons() & Qt::LeftButton)) {
-        const int x = aEvent->pos().x();
-        const int horizontalDelta = mPanLastX - x;
-        if (horizontalDelta != 0) {
-            onHorizontalPanRequested(horizontalDelta);
-            mPanLastX = x;
+    if (mPanningHorizontalScrollBar && (aEvent->buttons() & Qt::LeftButton)) {
+        QScrollBar* horizontalBar = horizontalScrollBar();
+        QStyleOptionSlider horizontalOption;
+        horizontalOption.initFrom(horizontalBar);
+        horizontalOption.orientation = Qt::Horizontal;
+        horizontalOption.minimum = horizontalBar->minimum();
+        horizontalOption.maximum = horizontalBar->maximum();
+        horizontalOption.sliderPosition = horizontalBar->sliderPosition();
+        horizontalOption.sliderValue = horizontalBar->value();
+        horizontalOption.singleStep = horizontalBar->singleStep();
+        horizontalOption.pageStep = horizontalBar->pageStep();
+        horizontalOption.subControls = QStyle::SC_All;
+        horizontalOption.upsideDown =
+            (!horizontalBar->invertedAppearance()) != horizontalBar->invertedControls();
+        const QRect horizontalGroove = horizontalBar->style()->subControlRect(
+            QStyle::CC_ScrollBar, &horizontalOption, QStyle::SC_ScrollBarGroove, horizontalBar
+        );
+        if (mPanHorizontalSliderTravel > 0 && horizontalBar->maximum() > horizontalBar->minimum()) {
+            const int requestedLeft = mPanStartSliderLeft + aEvent->pos().x() - mPanStartX;
+            const int sliderLeft = qBound(
+                horizontalGroove.left(), requestedLeft, horizontalGroove.left() + mPanHorizontalSliderTravel
+            );
+            const int sliderOffset = sliderLeft - mPanStartSliderLeft;
+            qreal valueDelta = static_cast<qreal>(sliderOffset) *
+                (horizontalBar->maximum() - horizontalBar->minimum()) / mPanHorizontalSliderTravel;
+            if (horizontalOption.upsideDown)
+                valueDelta = -valueDelta;
+            const int value = qBound(
+                horizontalBar->minimum(), mPanStartHorizontalScrollValue + qRound(valueDelta),
+                horizontalBar->maximum()
+            );
+            horizontalBar->setSliderPosition(value);
         }
 
         QScrollBar* scrollBar = verticalScrollBar();
@@ -1658,8 +1710,8 @@ void ObjectTreeWidget::mouseMoveEvent(QMouseEvent* aEvent) {
 }
 
 void ObjectTreeWidget::mouseReleaseEvent(QMouseEvent* aEvent) {
-    if (mPanningTimeline && aEvent->button() == Qt::LeftButton) {
-        mPanningTimeline = false;
+    if (mPanningHorizontalScrollBar && aEvent->button() == Qt::LeftButton) {
+        mPanningHorizontalScrollBar = false;
         aEvent->accept();
         return;
     }
