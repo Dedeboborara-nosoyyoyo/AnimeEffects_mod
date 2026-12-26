@@ -101,6 +101,7 @@ private:
     void onExportCurrentFrameTriggered(bool aIsTriggered);
     void onDeleteActionTriggered(bool aIsTriggered);
     void onThemeUpdated(theme::Theme&);
+    void onScrollBarSizeChanged();
 
     ViaPoint& mViaPoint;
     GUIResources& mGUIResources;

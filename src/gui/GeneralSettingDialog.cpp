@@ -224,6 +224,8 @@ GeneralSettingDialog::GeneralSettingDialog(GUIResources& aGUIResources, QWidget*
     mTimeFormatBox(),
     mInitialThemeKey("default"),
     mThemeBox(),
+    mInitialScrollBarSize(aGUIResources.scrollBarSize()),
+    mScrollBarSizeBox(),
     mGUIResources(aGUIResources) {
     // read current settings
     {
@@ -309,6 +311,22 @@ GeneralSettingDialog::GeneralSettingDialog(GUIResources& aGUIResources, QWidget*
         }
         mThemeBox->setCurrentIndex(mThemeBox->findData(mInitialThemeKey));
         form->addRow(tr("Theme :"), mThemeBox);
+
+        mScrollBarSizeBox = new QComboBox();
+        mScrollBarSizeBox->addItem(tr("Small"));
+        mScrollBarSizeBox->addItem(tr("Normal"));
+        mScrollBarSizeBox->addItem(tr("Big"));
+        mScrollBarSizeBox->setCurrentIndex(mInitialScrollBarSize);
+        const auto updateScrollBarSizeAvailability = [this]() {
+            const QString themeId = mThemeBox->currentData().toString();
+            const bool isBreezeTheme = themeId == "breeze_dark" || themeId == "breeze_dark_high_dpi";
+            mScrollBarSizeBox->setEnabled(isBreezeTheme);
+        };
+        connect(
+            mThemeBox, qOverload<int>(&QComboBox::currentIndexChanged), this, updateScrollBarSizeAvailability
+        );
+        updateScrollBarSizeAvailability();
+        form->addRow(tr("Scroll Bars:"), mScrollBarSizeBox);
     }
 
     auto projectSaving = new QFormLayout();
@@ -616,6 +634,12 @@ bool GeneralSettingDialog::timeFormatHasChanged() {
 
 bool GeneralSettingDialog::themeHasChanged() { return (mInitialThemeKey != mThemeBox->currentData()); }
 
+bool GeneralSettingDialog::scrollBarSizeHasChanged() const {
+    return mInitialScrollBarSize != mScrollBarSizeBox->currentIndex();
+}
+
+int GeneralSettingDialog::scrollBarSize() const { return mScrollBarSizeBox->currentIndex(); }
+
 bool GeneralSettingDialog::autoSaveHasChanged() { return (bAutoSave != mAutoSave->isChecked()); }
 
 bool GeneralSettingDialog::autoSaveDelayHasChanged() { return (mAutoSaveDelay != mAutoSaveDelayBox->value()); }
@@ -644,6 +668,9 @@ void GeneralSettingDialog::saveSettings() {
     }
     if (themeHasChanged()) {
         settings.setValue("generalsettings/ui/theme", mThemeBox->currentData());
+    }
+    if (scrollBarSizeHasChanged()) {
+        settings.setValue("generalsettings/ui/scrollbarsize", scrollBarSize());
     }
     if (autoSaveHasChanged()) {
         settings.setValue("generalsettings/projects/autosaveEnabled", mAutoSave->isChecked());

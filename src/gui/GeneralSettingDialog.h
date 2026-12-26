@@ -28,6 +28,8 @@ public:
     bool autoSaveDelayHasChanged();
     bool autoFFmpegHasChanged();
     bool themeHasChanged();
+    bool scrollBarSizeHasChanged() const;
+    int scrollBarSize() const;
     bool cbCopyHasChanged();
     bool keyDelayHasChanged();
     QString theme();
@@ -69,6 +71,9 @@ private:
 
     QString mInitialThemeKey;
     QComboBox* mThemeBox;
+
+    int mInitialScrollBarSize;
+    QComboBox* mScrollBarSizeBox;
 
     int mKeyDelay;
     QSpinBox* mKeyDelayBox;

@@ -80,6 +80,7 @@ private:
     void zoomAt(int aDelta, int aCursorX);
     void onPlayBackUpdated();
     void onThemeUpdated(theme::Theme&);
+    void onScrollBarSizeChanged();
     int navigationStartFrame() const;
     int navigationEndFrame() const;
 

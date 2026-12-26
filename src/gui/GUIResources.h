@@ -21,6 +21,8 @@ namespace gui {
 
 class GUIResources: private util::NonCopyable {
 public:
+    enum ScrollBarSize { ScrollBarSize_Small, ScrollBarSize_Normal, ScrollBarSize_Big };
+
     GUIResources(const QString& aResourceDir);
     ~GUIResources();
 
@@ -29,6 +31,9 @@ public:
     QStringList themeList();
     bool hasTheme(const QString& aThemeId);
     void setTheme(const QString& aThemeId);
+    int scrollBarSize() const { return mScrollBarSize; }
+    void setScrollBarSize(int aSize);
+    QString scrollBarStyleSheet() const;
 
 public:
     QPalette palette;
@@ -55,6 +60,7 @@ public:
     QString getTheme() { return mTheme.id(); };
     // signals
     util::Signaler<void(theme::Theme&)> onThemeChanged;
+    util::Signaler<void()> onScrollBarSizeChanged;
     void triggerOnThemeChanged();
 
     theme::Theme mTheme;
@@ -71,6 +77,7 @@ private:
 
     QString mResourceDir;
     IconMap mIconMap;
+    int mScrollBarSize;
 
     ThemeMap mThemeMap;
 };

@@ -91,6 +91,8 @@ private:
     int confirmProjectClosing(bool aCurrentOnly);
     void onProjectTabChanged(core::Project&);
     void onThemeUpdated(theme::Theme&);
+    void onScrollBarSizeChanged();
+    void updateStandardStyleSheet(theme::Theme&);
     void onOnionSkinSetupRequested();
 
     bool onStartup = true;

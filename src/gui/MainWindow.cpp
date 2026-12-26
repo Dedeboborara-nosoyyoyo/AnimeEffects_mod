@@ -318,6 +318,7 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
         menu.onTimeFormatChanged.connect(&timeLine, &TimeLineWidget::triggerOnTimeFormatChanged);
 
         mGUIResources.onThemeChanged.connect(this, &MainWindow::onThemeUpdated);
+        mGUIResources.onScrollBarSizeChanged.connect(this, &MainWindow::onScrollBarSizeChanged);
 
         mSystem.setAnimator(*mTarget);
     }
@@ -499,7 +500,7 @@ void MainWindow::resetProjectRefs(core::Project* aProject) {
 
 void MainWindow::onProjectTabChanged(core::Project& aProject) { resetProjectRefs(&aProject); }
 
-void MainWindow::onThemeUpdated(theme::Theme& aTheme) {
+void MainWindow::updateStandardStyleSheet(theme::Theme& aTheme) {
     QFile stylesheet(aTheme.path() + "/stylesheet/standard.ssa");
     if (stylesheet.open(QIODevice::ReadOnly | QIODevice::Text)) {
         QString fontOption;
@@ -510,12 +511,16 @@ void MainWindow::onThemeUpdated(theme::Theme& aTheme) {
                 (hasSize ? ("font-size: " + mLocaleParam.fontSize + ";") : "") + " }\n";
         }
 
-        this->setStyleSheet(fontOption + QTextStream(&stylesheet).readAll());
-
-        stylesheet.close();
+        this->setStyleSheet(fontOption + QTextStream(&stylesheet).readAll() + mGUIResources.scrollBarStyleSheet());
     }
+}
 
-    stylesheet.setFileName(aTheme.path() + "/stylesheet/propertywidget.ssa");
+void MainWindow::onScrollBarSizeChanged() { updateStandardStyleSheet(mGUIResources.mTheme); }
+
+void MainWindow::onThemeUpdated(theme::Theme& aTheme) {
+    updateStandardStyleSheet(aTheme);
+
+    QFile stylesheet(aTheme.path() + "/stylesheet/propertywidget.ssa");
     if (stylesheet.open(QIODevice::ReadOnly | QIODevice::Text)) {
         mDockPropertyWidget->setStyleSheet(QTextStream(&stylesheet).readAll());
         stylesheet.close();

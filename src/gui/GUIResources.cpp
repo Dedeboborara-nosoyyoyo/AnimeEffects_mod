@@ -5,7 +5,11 @@
 namespace gui {
 
 GUIResources::GUIResources(const QString& aResourceDir):
-    mResourceDir(aResourceDir), mIconMap(), mThemeMap(), mTheme(aResourceDir) {
+    mTheme(aResourceDir),
+    mResourceDir(aResourceDir),
+    mIconMap(),
+    mScrollBarSize(ScrollBarSize_Small),
+    mThemeMap() {
     detectThemes();
 
     QSettings settings;
@@ -13,6 +17,11 @@ GUIResources::GUIResources(const QString& aResourceDir):
     if (theme.isValid()) {
         setTheme(theme.toString());
     }
+    mScrollBarSize = qBound(
+        static_cast<int>(ScrollBarSize_Small),
+        settings.value("generalsettings/ui/scrollbarsize", ScrollBarSize_Small).toInt(),
+        static_cast<int>(ScrollBarSize_Big)
+    );
 
     loadIcons();
 }
@@ -117,6 +126,27 @@ QStringList GUIResources::themeList() {
 }
 
 bool GUIResources::hasTheme(const QString& aThemeId) { return mThemeMap.contains(aThemeId); }
+
+void GUIResources::setScrollBarSize(int aSize) {
+    const int boundedSize = qBound(
+        static_cast<int>(ScrollBarSize_Small), aSize, static_cast<int>(ScrollBarSize_Big)
+    );
+    if (mScrollBarSize == boundedSize)
+        return;
+    mScrollBarSize = boundedSize;
+    onScrollBarSizeChanged();
+}
+
+QString GUIResources::scrollBarStyleSheet() const {
+    if (mTheme.id() != "breeze_dark" && mTheme.id() != "breeze_dark_high_dpi")
+        return QString();
+
+    const qreal thickness = 0.65 * (mScrollBarSize + 1);
+    return QString(
+        "\nQScrollBar:horizontal { height: %1em; }\n"
+        "QScrollBar:vertical { width: %1em; }\n"
+    ).arg(thickness, 0, 'f', 2);
+}
 
 void GUIResources::setTheme(const QString& aThemeId) {
     QApplication::setStyle(QStyleFactory::create("Fusion"));

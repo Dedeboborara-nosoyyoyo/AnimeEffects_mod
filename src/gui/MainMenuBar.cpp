@@ -327,6 +327,8 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow, ViaPoint& aViaPoint, GUIResour
                     this->onTimeFormatChanged();
                 if (generalSettingsDialog->themeHasChanged())
                     this->mGUIResources.setTheme(generalSettingsDialog->theme());
+                if (generalSettingsDialog->scrollBarSizeHasChanged())
+                    this->mGUIResources.setScrollBarSize(generalSettingsDialog->scrollBarSize());
             }
         });
 

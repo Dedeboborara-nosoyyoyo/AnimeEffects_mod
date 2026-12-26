@@ -329,6 +329,7 @@ ObjectTreeWidget::ObjectTreeWidget(ViaPoint& aViaPoint, GUIResources& aResources
     this->connect(this, &QTreeWidget::itemSelectionChanged, this, &ObjectTreeWidget::onItemSelectionChanged);
 
     mGUIResources.onThemeChanged.connect(this, &ObjectTreeWidget::onThemeUpdated);
+    mGUIResources.onScrollBarSizeChanged.connect(this, &ObjectTreeWidget::onScrollBarSizeChanged);
 
     {
         mSlimAction = new QAction(tr("Contract"), this);
@@ -761,9 +762,11 @@ bool ObjectTreeWidget::updateItemHeights(QTreeWidgetItem* aItem) {
 void ObjectTreeWidget::onThemeUpdated(theme::Theme& aTheme) {
     QFile stylesheet(aTheme.path() + "/stylesheet/standard.ssa");
     if (stylesheet.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        this->setStyleSheet(QTextStream(&stylesheet).readAll());
+        this->setStyleSheet(QTextStream(&stylesheet).readAll() + mGUIResources.scrollBarStyleSheet());
     }
 }
+
+void ObjectTreeWidget::onScrollBarSizeChanged() { onThemeUpdated(mGUIResources.mTheme); }
 
 //-------------------------------------------------------------------------------------------------
 void ObjectTreeWidget::onTimeLineModified(core::TimeLineEvent& aEvent, bool) {

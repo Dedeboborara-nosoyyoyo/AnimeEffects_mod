@@ -54,6 +54,7 @@ TimeLineWidget::TimeLineWidget(
     this->connect(&mTimer, &QTimer::timeout, this, &TimeLineWidget::onPlayBackUpdated);
 
     mGUIResources.onThemeChanged.connect(this, &TimeLineWidget::onThemeUpdated);
+    mGUIResources.onScrollBarSizeChanged.connect(this, &TimeLineWidget::onScrollBarSizeChanged);
 
     updateCamera();
 }
@@ -300,10 +301,12 @@ void TimeLineWidget::onPlayBackUpdated() {
 void TimeLineWidget::onThemeUpdated(theme::Theme& aTheme) {
     QFile stylesheet(aTheme.path() + "/stylesheet/timelinewidget.ssa");
     if (stylesheet.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        this->setStyleSheet(QTextStream(&stylesheet).readAll());
+        this->setStyleSheet(QTextStream(&stylesheet).readAll() + mGUIResources.scrollBarStyleSheet());
         mInner->updateTheme(aTheme);
     }
 }
+
+void TimeLineWidget::onScrollBarSizeChanged() { onThemeUpdated(mGUIResources.mTheme); }
 
 void TimeLineWidget::onProjectAttributeUpdated() { mInner->updateProjectAttribute(); }
 
