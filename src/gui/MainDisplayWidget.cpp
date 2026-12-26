@@ -9,10 +9,15 @@
 #include <QEvent>
 #include <QApplication>
 #include <QPainter>
+#include <QPixmap>
 #include <QPolygonF>
 #include <QSignalBlocker>
+#include <QStyle>
+#include <QStyleOptionSlider>
 #include <QTimer>
 #include <QToolButton>
+#include <QTransform>
+#include <cmath>
 #include "XC.h"
 #include "util/Finally.h"
 #include "gl/Util.h"
@@ -26,10 +31,112 @@
 #include "gui/ProjectTabBar.h"
 #include "gui/KeyCommandMap.h"
 #include "gui/MouseSetting.h"
+#include "gui/GUIResources.h"
 
 namespace gui {
 
 namespace {
+
+class MarkedSlider: public QSlider {
+public:
+    MarkedSlider(Qt::Orientation aOrientation, QWidget* aParent):
+        QSlider(aOrientation, aParent),
+        mMarkerValue(0) {}
+
+    void setMarkerValue(int aValue) {
+        mMarkerValue = aValue;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent* aEvent) override {
+        QSlider::paintEvent(aEvent);
+
+        QStyleOptionSlider option;
+        initStyleOption(&option);
+        option.sliderPosition = mMarkerValue;
+        option.sliderValue = mMarkerValue;
+        const QRect handle = style()->subControlRect(QStyle::CC_Slider, &option, QStyle::SC_SliderHandle, this);
+
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(QColor(255, 205, 95, 245), 2));
+        if (orientation() == Qt::Vertical) {
+            painter.drawLine(handle.center() + QPoint(-7, 0), handle.center() + QPoint(7, 0));
+        } else {
+            painter.drawLine(handle.center() + QPoint(0, -7), handle.center() + QPoint(0, 7));
+        }
+    }
+
+private:
+    int mMarkerValue;
+};
+
+class RotationSlider: public MarkedSlider {
+public:
+    explicit RotationSlider(QWidget* aParent):
+        MarkedSlider(Qt::Horizontal, aParent),
+        mLastX(0),
+        mFractionalDegrees(0.0) {}
+
+protected:
+    void mousePressEvent(QMouseEvent* aEvent) override {
+        mLastX = aEvent->pos().x();
+        mFractionalDegrees = 0.0;
+        MarkedSlider::mousePressEvent(aEvent);
+    }
+
+    void mouseMoveEvent(QMouseEvent* aEvent) override {
+        if (isSliderDown() && aEvent->buttons().testFlag(Qt::LeftButton)) {
+            const int deltaX = aEvent->pos().x() - mLastX;
+            mLastX = aEvent->pos().x();
+
+            QStyleOptionSlider option;
+            initStyleOption(&option);
+            const int travel = qMax(1, width() - style()->pixelMetric(QStyle::PM_SliderLength, &option, this));
+            mFractionalDegrees += static_cast<double>(deltaX) * 360.0 / travel;
+            const int degrees = static_cast<int>(mFractionalDegrees);
+            mFractionalDegrees -= degrees;
+            if (degrees != 0) {
+                setValue((value() + degrees % 360 + 360) % 360);
+            }
+            aEvent->accept();
+            return;
+        }
+        MarkedSlider::mouseMoveEvent(aEvent);
+    }
+
+private:
+    int mLastX;
+    double mFractionalDegrees;
+};
+
+QRect sliderHandleRect(QSlider* aSlider, int aValue) {
+    QStyleOptionSlider option;
+    option.initFrom(aSlider);
+    option.orientation = aSlider->orientation();
+    option.minimum = aSlider->minimum();
+    option.maximum = aSlider->maximum();
+    option.sliderPosition = aValue;
+    option.sliderValue = aValue;
+    option.singleStep = aSlider->singleStep();
+    option.pageStep = aSlider->pageStep();
+    option.upsideDown = aSlider->orientation() == Qt::Horizontal
+        ? aSlider->invertedAppearance() != (aSlider->layoutDirection() == Qt::RightToLeft)
+        : !aSlider->invertedAppearance();
+    return aSlider->style()->subControlRect(QStyle::CC_Slider, &option, QStyle::SC_SliderHandle, aSlider);
+}
+
+void snapSliderToMarker(QSlider* aSlider, int aMarkerValue) {
+    const QRect markerHandle = sliderHandleRect(aSlider, aMarkerValue);
+    const QRect currentHandle = sliderHandleRect(aSlider, aSlider->value());
+    const int markerPosition =
+        aSlider->orientation() == Qt::Horizontal ? markerHandle.center().x() : markerHandle.center().y();
+    const int currentPosition =
+        aSlider->orientation() == Qt::Horizontal ? currentHandle.center().x() : currentHandle.center().y();
+    if (qAbs(markerPosition - currentPosition) <= 5)
+        aSlider->setValue(aMarkerValue);
+}
 
 class PanNavigatorWidget: public QWidget {
 public:
@@ -46,7 +153,7 @@ public:
         mImageSize(),
         mMapRect(),
         mHideTimer(this),
-        mRelatedWidget(nullptr),
+        mRelatedWidgets(),
         mDragging(false) {
         setObjectName(QStringLiteral("canvasPanNavigator"));
         setFixedSize(190, 150);
@@ -67,12 +174,11 @@ public:
         update();
     }
 
-    void setRelatedWidget(QWidget* aWidget) {
-        if (mRelatedWidget)
-            mRelatedWidget->removeEventFilter(this);
-        mRelatedWidget = aWidget;
-        if (mRelatedWidget)
-            mRelatedWidget->installEventFilter(this);
+    void addRelatedWidget(QWidget* aWidget) {
+        if (aWidget && !mRelatedWidgets.contains(aWidget)) {
+            mRelatedWidgets.append(aWidget);
+            aWidget->installEventFilter(this);
+        }
     }
 
 protected:
@@ -182,7 +288,7 @@ protected:
     }
 
     bool eventFilter(QObject* aObject, QEvent* aEvent) override {
-        if (aObject == mRelatedWidget) {
+        if (mRelatedWidgets.contains(qobject_cast<QWidget*>(aObject))) {
             if (aEvent->type() == QEvent::Enter) {
                 mHideTimer.stop();
             } else if (aEvent->type() == QEvent::Leave && !underMouse()) {
@@ -225,7 +331,7 @@ private:
     QSize mImageSize;
     QRectF mMapRect;
     QTimer mHideTimer;
-    QWidget* mRelatedWidget;
+    QList<QWidget*> mRelatedWidgets;
     bool mDragging;
 };
 
@@ -234,9 +340,10 @@ private:
 constexpr int OnionSkinSettings::kMaxFramesPerSide;
 
 //-------------------------------------------------------------------------------------------------
-MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
+MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, GUIResources& aResources, QWidget* aParent):
     QOpenGLWidget(aParent),
     mViaPoint(aViaPoint),
+    mGUIResources(aResources),
     mGLDeviceInfo(),
     mProject(),
     mGLRoot(),
@@ -260,8 +367,11 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
     mUsingTablet(false),
     mViewSetting(),
     mCanvasMover(),
-    mZoomSlider(new QSlider(Qt::Vertical, this)),
+    mZoomSlider(new MarkedSlider(Qt::Vertical, this)),
+    mRotationSlider(new RotationSlider(this)),
     mPanButton(new QToolButton(this)),
+    mUndoButton(new QToolButton(this)),
+    mRedoButton(new QToolButton(this)),
     mPanNavigator(new PanNavigatorWidget(
         [this]() -> core::CameraInfo* { return mRenderInfo ? &mRenderInfo->camera : nullptr; },
         [this](const QPointF& aImagePos) {
@@ -278,6 +388,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
         [this]() { hidePanNavigator(); },
         this
     )),
+    mUndoRedoKeysVisible(false),
     mLayerHoverLabel(new QLabel(this)),
     mLayerHoverActive(),
     mLayerPickerCacheDirty(true),
@@ -300,6 +411,7 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
     mZoomSlider->setRange(mCanvasMover.minScaleIndex(), mCanvasMover.maxScaleIndex());
     mZoomSlider->setSingleStep(30);
     mZoomSlider->setPageStep(120);
+    static_cast<MarkedSlider*>(mZoomSlider)->setMarkerValue(0);
     mZoomSlider->setToolTip(tr("Zoom"));
     mZoomSlider->setStyleSheet(
         "QSlider#canvasZoomSlider { background: transparent; }"
@@ -314,7 +426,37 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
         "QSlider#canvasZoomSlider::add-page:vertical { background: transparent; }"
     );
     connect(mZoomSlider, &QSlider::valueChanged, this, &MainDisplayWidget::setZoomFromSlider);
+    connect(mZoomSlider, &QSlider::sliderReleased, this, [this]() {
+        snapSliderToMarker(mZoomSlider, 0);
+    });
     mZoomSlider->hide();
+
+    mRotationSlider->setObjectName(QStringLiteral("canvasRotationSlider"));
+    mRotationSlider->setRange(0, 359);
+    mRotationSlider->setSingleStep(1);
+    mRotationSlider->setPageStep(1);
+    static_cast<MarkedSlider*>(mRotationSlider)->setMarkerValue(0);
+    mRotationSlider->setToolTip(tr("Canvas rotation"));
+    mRotationSlider->setStyleSheet(
+        "QSlider#canvasRotationSlider { background: transparent; }"
+        "QSlider#canvasRotationSlider::groove:horizontal {"
+        "  background: rgba(40, 40, 40, 105); height: 6px; border-radius: 3px;"
+        "}"
+        "QSlider#canvasRotationSlider::handle:horizontal {"
+        "  background: rgba(225, 225, 225, 210); border: 1px solid rgba(50, 50, 50, 190);"
+        "  width: 14px; margin: -5px 0; border-radius: 7px;"
+        "}"
+        "QSlider#canvasRotationSlider::sub-page:horizontal,"
+        "QSlider#canvasRotationSlider::add-page:horizontal { background: transparent; }"
+    );
+    connect(
+        mRotationSlider, &QSlider::valueChanged, this, &MainDisplayWidget::setRotationFromSlider
+    );
+    connect(mRotationSlider, &QSlider::sliderReleased, this, [this]() {
+        snapSliderToMarker(mRotationSlider, 0);
+    });
+    mRotationSlider->hide();
+
     mPanButton->setObjectName(QStringLiteral("canvasPanButton"));
     mPanButton->setText(tr("Pan"));
     mPanButton->setToolTip(tr("Open the canvas navigator"));
@@ -328,8 +470,39 @@ MainDisplayWidget::MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent):
     );
     connect(mPanButton, &QToolButton::clicked, this, &MainDisplayWidget::showPanNavigator);
     mPanButton->hide();
+
+    const QString floatingButtonStyle =
+        "QToolButton {"
+        "  background: rgba(40, 40, 40, 155);"
+        "  border: 1px solid rgba(220, 220, 220, 120); border-radius: 4px; padding: 3px;"
+        "}"
+        "QToolButton:hover { background: rgba(55, 55, 55, 205); }";
+    mUndoButton->setObjectName(QStringLiteral("canvasUndoButton"));
+    mUndoButton->setToolTip(tr("Undo"));
+    mUndoButton->setCursor(Qt::PointingHandCursor);
+    mUndoButton->setFocusPolicy(Qt::NoFocus);
+    mUndoButton->setIconSize(QSize(24, 24));
+    mUndoButton->setFixedSize(34, 32);
+    mUndoButton->setStyleSheet(floatingButtonStyle);
+    connect(mUndoButton, &QToolButton::clicked, this, [this]() { onUndoRequested(); });
+    mUndoButton->hide();
+
+    mRedoButton->setObjectName(QStringLiteral("canvasRedoButton"));
+    mRedoButton->setToolTip(tr("Redo"));
+    mRedoButton->setCursor(Qt::PointingHandCursor);
+    mRedoButton->setFocusPolicy(Qt::NoFocus);
+    mRedoButton->setIconSize(QSize(24, 24));
+    mRedoButton->setFixedSize(34, 32);
+    mRedoButton->setStyleSheet(floatingButtonStyle);
+    connect(mRedoButton, &QToolButton::clicked, this, [this]() { onRedoRequested(); });
+    mRedoButton->hide();
+
+    updateUndoRedoIcons();
+    mGUIResources.onThemeChanged.connect(this, &MainDisplayWidget::onThemeUpdated);
+
     mPanNavigator->hide();
-    static_cast<PanNavigatorWidget*>(mPanNavigator)->setRelatedWidget(mZoomSlider);
+    static_cast<PanNavigatorWidget*>(mPanNavigator)->addRelatedWidget(mZoomSlider);
+    static_cast<PanNavigatorWidget*>(mPanNavigator)->addRelatedWidget(mRotationSlider);
 
     mLayerHoverLabel->setObjectName(QStringLiteral("layerHoverLabel"));
     mLayerHoverLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -448,11 +621,15 @@ void MainDisplayWidget::setProject(core::Project* aProject) {
         static_cast<PanNavigatorWidget*>(mPanNavigator)->setImageSize(mRenderInfo->camera.imageSize());
         mCanvasMover.setCamera(&(mRenderInfo->camera));
         updateZoomSlider();
+        updateRotationSlider();
     }
     if (!aProject)
         hidePanNavigator();
     mZoomSlider->setVisible(aProject != nullptr && mPanNavigator->isVisible());
+    mRotationSlider->setVisible(aProject != nullptr && mPanNavigator->isVisible());
     mPanButton->setVisible(aProject != nullptr);
+    mUndoButton->setVisible(aProject != nullptr && mUndoRedoKeysVisible);
+    mRedoButton->setVisible(aProject != nullptr && mUndoRedoKeysVisible);
     updateZoomSliderGeometry();
 
     updateRender();
@@ -475,10 +652,20 @@ void MainDisplayWidget::resetCamera() {
 
         mCanvasMover.setCamera(&camera);
         updateZoomSlider();
+        updateRotationSlider();
     }
 }
 
 void MainDisplayWidget::setProjectTabBar(ProjectTabBar* aTabBar) { mProjectTabBar = aTabBar; }
+
+void MainDisplayWidget::setUndoRedoKeysVisible(bool aVisible) {
+    mUndoRedoKeysVisible = aVisible;
+    const bool visible = aVisible && mProject.get() != nullptr;
+    mUndoButton->setVisible(visible);
+    mRedoButton->setVisible(visible);
+    mUndoButton->raise();
+    mRedoButton->raise();
+}
 
 void MainDisplayWidget::updateRender() {
     this->update();
@@ -1059,6 +1246,7 @@ void MainDisplayWidget::mouseMoveEvent(QMouseEvent* aEvent) {
         );
         if (changed) {
             updateZoomSlider();
+            updateRotationSlider();
             updateRender();
         }
     }
@@ -1215,6 +1403,7 @@ void MainDisplayWidget::wheelEvent(QWheelEvent* aEvent) {
             QVector2D(aEvent->position()), aEvent->angleDelta().y(), mViaPoint.mouseSetting().invertMainViewScaling
         )) {
         updateZoomSlider();
+        updateRotationSlider();
         updateRender();
     }
 }
@@ -1229,6 +1418,47 @@ void MainDisplayWidget::updateZoomSlider() {
         mZoomSlider->setToolTip(tr("Zoom: %1%").arg(qRound(mRenderInfo->camera.scale() * 100.0f)));
     }
 }
+
+void MainDisplayWidget::updateRotationSlider() {
+    if (!mRotationSlider)
+        return;
+    const QSignalBlocker blocker(mRotationSlider);
+    int degrees = qRound(qRadiansToDegrees(mRenderInfo ? mRenderInfo->camera.rotate() : 0.0f)) % 360;
+    if (degrees < 0)
+        degrees += 360;
+    mRotationSlider->setValue(degrees);
+    mRotationSlider->setToolTip(tr("Canvas rotation: %1°").arg(degrees));
+}
+
+void MainDisplayWidget::setRotationFromSlider(int aDegrees) {
+    if (!mRenderInfo)
+        return;
+    const float targetAngle = qDegreesToRadians(static_cast<float>(aDegrees));
+    float delta = targetAngle - mRenderInfo->camera.rotate();
+    const float halfTurn = qDegreesToRadians(180.0f);
+    const float fullTurn = qDegreesToRadians(360.0f);
+    if (delta > halfTurn)
+        delta -= fullTurn;
+    else if (delta < -halfTurn)
+        delta += fullTurn;
+    mCanvasMover.rotate(delta);
+    updateRotationSlider();
+    updateRender();
+}
+
+void MainDisplayWidget::updateUndoRedoIcons() {
+    QTransform transform;
+    transform.rotate(90);
+    const QPixmap undoPixmap = mGUIResources.icon("rotateac").pixmap(QSize(64, 64));
+    mUndoButton->setIcon(QIcon(undoPixmap.transformed(transform, Qt::SmoothTransformation)));
+
+    transform.reset();
+    transform.rotate(-90);
+    const QPixmap redoPixmap = mGUIResources.icon("rotatecw").pixmap(QSize(64, 64));
+    mRedoButton->setIcon(QIcon(redoPixmap.transformed(transform, Qt::SmoothTransformation)));
+}
+
+void MainDisplayWidget::onThemeUpdated(theme::Theme&) { updateUndoRedoIcons(); }
 
 void MainDisplayWidget::updateZoomSliderGeometry() {
     if (!mZoomSlider)
@@ -1249,8 +1479,17 @@ void MainDisplayWidget::updateZoomSliderGeometry() {
         panWidth,
         panHeight
     );
+    const int buttonWidth = 34;
+    const int buttonHeight = 32;
+    const int buttonGap = 6;
+    const int buttonsX = qMax(0, this->width() - margin - buttonWidth * 2 - buttonGap);
+    mUndoButton->setGeometry(buttonsX, margin, buttonWidth, buttonHeight);
+    mRedoButton->setGeometry(buttonsX + buttonWidth + buttonGap, margin, buttonWidth, buttonHeight);
     mZoomSlider->raise();
+    mRotationSlider->raise();
     mPanButton->raise();
+    mUndoButton->raise();
+    mRedoButton->raise();
     updatePanNavigatorGeometry();
 }
 
@@ -1266,6 +1505,12 @@ void MainDisplayWidget::updatePanNavigatorGeometry() {
         qMax(0, width() - mZoomSlider->width() - margin),
         qMax(0, height() - qMin(160, qMax(80, height() - 2 * margin)) - margin)
     );
+    mRotationSlider->setGeometry(
+        mPanNavigator->x(),
+        qMax(margin, mPanNavigator->y() - 24 - 6),
+        mPanNavigator->width(),
+        24
+    );
 }
 
 void MainDisplayWidget::showPanNavigator() {
@@ -1276,8 +1521,10 @@ void MainDisplayWidget::showPanNavigator() {
     mPanButton->hide();
     mPanNavigator->show();
     mZoomSlider->show();
+    mRotationSlider->show();
     mPanNavigator->raise();
     mZoomSlider->raise();
+    mRotationSlider->raise();
     mPanNavigator->setFocus();
     updateRender();
 }
@@ -1287,6 +1534,7 @@ void MainDisplayWidget::hidePanNavigator() {
         return;
     mPanNavigator->hide();
     mZoomSlider->hide();
+    mRotationSlider->hide();
     mPanButton->setVisible(mProject.get() != nullptr);
     mPanButton->raise();
 }
@@ -1316,6 +1564,8 @@ void MainDisplayWidget::tabletEvent(QTabletEvent* aEvent) {
             mAbstractCursor.isPressedMiddle(),
             mAbstractCursor.isPressedRight()
         )) {
+        updateZoomSlider();
+        updateRotationSlider();
         updateRender();
     }
 #else
@@ -1365,6 +1615,7 @@ void MainDisplayWidget::onViewSettingChanged(const MainViewSetting& aSetting) {
         mCanvasMover.rotate(qDegreesToRadians(15.0f));
     }
 
+    updateRotationSlider();
     updateRender();
 }
 

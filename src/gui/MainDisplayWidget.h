@@ -33,6 +33,10 @@ class QToolButton;
 class QWidget;
 namespace gui {
 class ProjectTabBar;
+class GUIResources;
+}
+namespace theme {
+class Theme;
 }
 namespace gui {
 class ViaPoint;
@@ -43,12 +47,13 @@ namespace gui {
 class MainDisplayWidget: public QOpenGLWidget {
     Q_OBJECT
 public:
-    MainDisplayWidget(ViaPoint& aViaPoint, QWidget* aParent);
+    MainDisplayWidget(ViaPoint& aViaPoint, GUIResources& aResources, QWidget* aParent);
     ~MainDisplayWidget();
 
     void setProject(core::Project* aProject);
     void setDriver(ctrl::Driver* aDriver);
     void setProjectTabBar(ProjectTabBar* aTabBar);
+    void setUndoRedoKeysVisible(bool aVisible);
     void updateRender();
     void resetCamera();
 
@@ -68,6 +73,8 @@ public:
     util::Signaler<void()> onQuickFlipStarted;
     util::Signaler<void(int)> onQuickFlipMoved;
     util::Signaler<void()> onQuickFlipFinished;
+    util::Signaler<void()> onUndoRequested;
+    util::Signaler<void()> onRedoRequested;
 
 private:
     class GLContextAccessor: public gl::ContextAccessor {
@@ -94,11 +101,15 @@ private:
     void updateCursor();
     void updateLayerHover();
     void updateZoomSlider();
+    void updateRotationSlider();
+    void setZoomFromSlider(int aScaleIndex);
+    void setRotationFromSlider(int aDegrees);
+    void updateUndoRedoIcons();
     void updateZoomSliderGeometry();
     void updatePanNavigatorGeometry();
     void showPanNavigator();
     void hidePanNavigator();
-    void setZoomFromSlider(int aScaleIndex);
+    void onThemeUpdated(theme::Theme& aTheme);
     void clearFramebuffer(QOpenGLFramebufferObject& aFramebuffer, bool aTransparent);
     void renderScene(
         const core::TimeInfo& aTime, QOpenGLFramebufferObject& aFramebuffer, bool aShowLayerMesh,
@@ -115,6 +126,7 @@ private:
     QSize deviceSize() const { return this->size() * mDevicePixelRatio; }
 
     ViaPoint& mViaPoint;
+    GUIResources& mGUIResources;
     gl::DeviceInfo mGLDeviceInfo;
     util::LinkPointer<core::Project> mProject;
     gl::Root mGLRoot;
@@ -139,8 +151,12 @@ private:
     MainViewSetting mViewSetting;
     CanvasMover mCanvasMover;
     QSlider* mZoomSlider;
+    QSlider* mRotationSlider;
     QToolButton* mPanButton;
+    QToolButton* mUndoButton;
+    QToolButton* mRedoButton;
     QWidget* mPanNavigator;
+    bool mUndoRedoKeysVisible;
     QLabel* mLayerHoverLabel;
     bool mLayerHoverActive;
     bool mLayerPickerCacheDirty;

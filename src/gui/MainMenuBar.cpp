@@ -54,7 +54,6 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow, ViaPoint& aViaPoint, GUIResour
     mProject(),
     mProjectActions(),
     mShowResourceWindow(),
-    mShowUndoRedoWindow(),
     mShowLayersManagerWindow(),
     mOnionSkinAction(),
     mVideoFormats(),
@@ -286,11 +285,10 @@ MainMenuBar::MainMenuBar(MainWindow& aMainWindow, ViaPoint& aViaPoint, GUIResour
             }
         });
 
-        auto undoRedo = new QAction(tr("Undo/Redo Windows"), this);
+        auto undoRedo = new QAction(tr("Undo/Redo on screen keys"), this);
         undoRedo->setCheckable(true);
-        mShowUndoRedoWindow = undoRedo;
 
-        connect(undoRedo, &QAction::triggered, mainWindow, &MainWindow::onUndoRedoWindowToggled);
+        connect(undoRedo, &QAction::triggered, mainWindow, &MainWindow::onUndoRedoOnScreenKeysToggled);
 
         auto layersManager = new QAction(tr("Layers Manager Window"), this);
         layersManager->setCheckable(true);
@@ -453,8 +451,6 @@ void MainMenuBar::setProject(core::Project* aProject) {
 }
 
 void MainMenuBar::setShowResourceWindow(bool aShow) const { mShowResourceWindow->setChecked(aShow); }
-
-void MainMenuBar::setShowUndoRedoWindow(bool aShow) const { mShowUndoRedoWindow->setChecked(aShow); }
 
 void MainMenuBar::setShowLayersManagerWindow(bool aShow) const {
     const QSignalBlocker blocker(mShowLayersManagerWindow);

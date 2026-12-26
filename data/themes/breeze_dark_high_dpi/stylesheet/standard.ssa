@@ -407,7 +407,7 @@ QScrollBar:horizontal
 
 QScrollBar:horizontal:hover
 {
-    background-color: #76797c;
+    background-color: #5f6265;
 }
 
 QScrollBar::handle:horizontal
@@ -487,7 +487,7 @@ QScrollBar:vertical
 
 QScrollBar:vertical:hover
 {
-    background-color: #76797c;
+    background-color: #5f6265;
 }
 
 QScrollBar::handle:vertical

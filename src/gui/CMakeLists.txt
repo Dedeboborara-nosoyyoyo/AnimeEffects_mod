@@ -58,7 +58,6 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
     TimeLineInfoWidget.cpp TimeLineInfoWidget.h
     TimeLineWidget.cpp TimeLineWidget.h
     ToolWidget.cpp ToolWidget.h
-    UndoRedoDialog.cpp UndoRedoDialog.h
     ViaPoint.cpp ViaPoint.h
     exportdiag.cpp exportdiag.h
     menu/menu_ProgressReporter.cpp menu/menu_ProgressReporter.h

@@ -23,7 +23,6 @@
 #include "gui/KeyCommandMap.h"
 #include "gui/KeyCommandInvoker.h"
 #include "gui/ResourceDialog.h"
-#include "gui/UndoRedoDialog.h"
 #include "gui/LayersManagerWidget.h"
 #include "gui/LocaleParam.h"
 #include "gui/MouseSetting.h"
@@ -73,7 +72,7 @@ public:
     void onDisplacementTriggered(int frameDisplacement);
     void onMovementTriggered(const QString& frameMovement);
     void onUndoTriggered();
-    void onUndoRedoWindowToggled(bool aChecked);
+    void onUndoRedoOnScreenKeysToggled(bool aChecked);
     void onLayersManagerWindowToggled(bool aChecked);
     void onResetDocksPosition();
     void onOnionSkinToggled(bool aChecked);
@@ -127,7 +126,6 @@ private:
     QDockWidget* mDockToolWidget;
     QByteArray mDefaultDockState;
     ResourceDialog* mResourceDialog;
-    UndoRedoDialog* mUndoRedoDialog;
     QScopedPointer<DriverHolder> mDriverHolder;
     core::Project* mCurrent;
     LocaleParam mLocaleParam;

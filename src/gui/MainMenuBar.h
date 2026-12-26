@@ -25,7 +25,6 @@ public:
     MainMenuBar(MainWindow& aMainWindow, ViaPoint& aViaPoint, GUIResources& aGUIResources, QWidget* aParent);
     void setProject(core::Project* aProject);
     void setShowResourceWindow(bool aShow) const;
-    void setShowUndoRedoWindow(bool aShow) const;
     void setShowLayersManagerWindow(bool aShow) const;
     void setOnionSkinChecked(bool aChecked);
     QStringList recentfiles;
@@ -48,7 +47,6 @@ private:
     core::Project* mProject;
     QVector<QAction*> mProjectActions;
     QAction* mShowResourceWindow;
-    QAction* mShowUndoRedoWindow;
     QAction* mShowLayersManagerWindow;
     QAction* mOnionSkinAction;
     QList<ctrl::VideoFormat> mVideoFormats;

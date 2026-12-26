@@ -49,7 +49,6 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
     mDockToolWidget(nullptr),
     mDefaultDockState(),
     mResourceDialog(),
-    mUndoRedoDialog(),
     mCurrent(),
     mLocaleParam(std::move(aLocaleParam)) {
     // setup default opengl format
@@ -129,7 +128,7 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
         else
             font.setPointSizeF(font.pointSizeF() * fontScale);
         mMainDisplayStyle.reset(new MainDisplayStyle(font, mGUIResources));
-        mMainDisplay = new MainDisplayWidget(mViaPoint, this);
+        mMainDisplay = new MainDisplayWidget(mViaPoint, mGUIResources, this);
         this->setCentralWidget(mMainDisplay);
 
         mProjectTabBar = new ProjectTabBar(mMainDisplay, mGUIResources);
@@ -255,10 +254,6 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
             },
             this
         ));
-        mUndoRedoDialog = new UndoRedoDialog(*this, mGUIResources, this);
-        connect(mUndoRedoDialog, &QDialog::finished, [=](int) {
-            mMainMenuBar->setShowUndoRedoWindow(false);
-        });
     }
 
     // create driver holder
@@ -283,6 +278,8 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
         disp.onQuickFlipStarted.connect(&timeLine, &TimeLineWidget::beginQuickFlip);
         disp.onQuickFlipMoved.connect(&timeLine, &TimeLineWidget::updateQuickFlip);
         disp.onQuickFlipFinished.connect(&timeLine, &TimeLineWidget::endQuickFlip);
+        disp.onUndoRequested.connect(this, &MainWindow::onUndoTriggered);
+        disp.onRedoRequested.connect(this, &MainWindow::onRedoTriggered);
 
         driver.onVisualUpdated.connect(&disp, &MainDisplayWidget::onVisualUpdated);
         tool.onVisualUpdated.connect(&disp, &MainDisplayWidget::onVisualUpdated);
@@ -735,7 +732,9 @@ void MainWindow::onUndoTriggered() {
     }
 }
 
-void MainWindow::onUndoRedoWindowToggled(bool aChecked) { mUndoRedoDialog->setVisible(aChecked); }
+void MainWindow::onUndoRedoOnScreenKeysToggled(bool aChecked) {
+    mMainDisplay->setUndoRedoKeysVisible(aChecked);
+}
 
 void MainWindow::onLayersManagerWindowToggled(bool aChecked) { mDockLayersManagerWidget->setVisible(aChecked); }
 
