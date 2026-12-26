@@ -29,6 +29,7 @@ ResourceTreeWidget::ResourceTreeWidget(ViaPoint& aViaPoint, bool aUseCustomConte
     mFileWatch(),
     mWatchRemove(),
     mDeleteAction(),
+    mLastSelectedImageNode(),
     mRenaming() {
     // this->setSelectionMode(QAbstractItemView::ExtendedSelection);
     this->setObjectName("resourceTree");
@@ -181,19 +182,28 @@ QList<img::ResourceNode*> ResourceTreeWidget::findSelectingNodes() const {
     return nodes;
 }
 
-img::ResourceNode* ResourceTreeWidget::currentSelectedImageNode() const {
+img::ResourceNode* ResourceTreeWidget::currentSelectedImageNode() {
     QTreeWidgetItem* item = currentItem();
     if (item && item->isSelected()) {
         res::Item* resourceItem = res::Item::cast(item);
         if (resourceItem && resourceItem->node().data().hasImage())
-            return &resourceItem->node();
+            mLastSelectedImageNode = &resourceItem->node();
     }
 
     const QList<QTreeWidgetItem*> items = selectedItems();
+    for (QTreeWidgetItem* selected : items) {
+        res::Item* resourceItem = res::Item::cast(selected);
+        if (resourceItem && &resourceItem->node() == mLastSelectedImageNode)
+            return mLastSelectedImageNode;
+    }
+
+    mLastSelectedImageNode = nullptr;
     for (auto selected = items.crbegin(); selected != items.crend(); ++selected) {
         res::Item* resourceItem = res::Item::cast(*selected);
-        if (resourceItem && resourceItem->node().data().hasImage())
+        if (resourceItem && resourceItem->node().data().hasImage()) {
+            mLastSelectedImageNode = &resourceItem->node();
             return &resourceItem->node();
+        }
     }
     return nullptr;
 }

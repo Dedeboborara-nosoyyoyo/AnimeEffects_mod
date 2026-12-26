@@ -27,7 +27,7 @@ public:
     void load(const QString& aFileName);
     void refreshResources();
     void updateTreeRootName(core::ResourceHolder& aHolder);
-    img::ResourceNode* currentSelectedImageNode() const;
+    img::ResourceNode* currentSelectedImageNode();
     void onReloadActionTriggered(bool aIsTriggered);
     void onWatchTriggered(bool aIsTriggered);
     void onWatchRemoveTriggered(bool aIsTriggered);
@@ -55,6 +55,7 @@ private:
     QAction* mFileWatch;
     QAction* mWatchRemove;
     QAction* mDeleteAction;
+    img::ResourceNode* mLastSelectedImageNode;
     bool mRenaming;
 };
 
