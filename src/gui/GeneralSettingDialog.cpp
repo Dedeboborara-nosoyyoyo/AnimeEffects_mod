@@ -323,7 +323,8 @@ GeneralSettingDialog::GeneralSettingDialog(GUIResources& aGUIResources, QWidget*
             mScrollBarSizeBox->setEnabled(isBreezeTheme);
         };
         connect(
-            mThemeBox, qOverload<int>(&QComboBox::currentIndexChanged), this, updateScrollBarSizeAvailability
+            mThemeBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this,
+            updateScrollBarSizeAvailability
         );
         updateScrollBarSizeAvailability();
         form->addRow(tr("Scroll Bars:"), mScrollBarSizeBox);
