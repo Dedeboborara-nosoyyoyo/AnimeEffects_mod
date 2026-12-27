@@ -40,7 +40,9 @@ namespace ffd {
         mDragIndex(-1),
         mDragMove(),
         mHullWeights(nullptr),
-        mHullWeightCount(0) {
+        mHullWeightCount(0),
+        mVertexMask(nullptr),
+        mVertexMaskCount(0) {
         // GLint val;
         // glGetIntegerv(GL_MAX_TEXTURE_SIZE, &val);
         // qDebug() << val;
@@ -55,6 +57,13 @@ namespace ffd {
         XC_ASSERT(aCount == 0 || aWeights);
         mHullWeights = aWeights;
         mHullWeightCount = aCount;
+    }
+
+    void Task::setVertexMask(const GLfloat* aMask, int aCount) {
+        XC_ASSERT(aCount >= 0);
+        XC_ASSERT(aCount == 0 || aMask);
+        mVertexMask = aMask;
+        mVertexMaskCount = aCount;
     }
 
     void Task::resetDst(int aVtxCount) {
@@ -141,6 +150,7 @@ namespace ffd {
         if (mType == Type_SoftDragger) {
             gl::Global::Functions& ggl = gl::Global::functions();
             gl::EasyShaderProgram& program = mResource.softDragProgram();
+            XC_ASSERT(mVertexMask && mVertexMaskCount == mSrcMesh.count());
 
             gl::Util::resetRenderState();
             ggl.glEnable(GL_RASTERIZER_DISCARD);
@@ -149,6 +159,7 @@ namespace ffd {
             program.setAttributeBuffer("inWorldPosition", mMeshTransformer.positions(), GL_FLOAT, 3);
             program.setAttributeBuffer("inXArrow", mMeshTransformer.xArrows(), GL_FLOAT, 3);
             program.setAttributeBuffer("inYArrow", mMeshTransformer.yArrows(), GL_FLOAT, 3);
+            program.setAttributeArray("inMask", mVertexMask, mVertexMaskCount);
             const bool useHullWeights = mParam.hullVertices && mParam.softSelection;
             if (useHullWeights) {
                 XC_ASSERT(mHullWeightCount == mSrcMesh.count());
@@ -166,7 +177,7 @@ namespace ffd {
             ggl.glEndTransformFeedback();
             program.release();
             ggl.glDisable(GL_RASTERIZER_DISCARD);
-        } else if (mType != Type_Dragger) {
+        } else if (mType != Type_Dragger && mType != Type_MaskSelector) {
             gl::Global::Functions& ggl = gl::Global::functions();
             const int srcVtxCount = mSrcMesh.count();
             gl::EasyShaderProgram& program = selectShaderProgram();
@@ -177,10 +188,12 @@ namespace ffd {
             program.bind();
 
             if (mType == Type_Deformer) {
+                XC_ASSERT(mVertexMask && mVertexMaskCount == srcVtxCount);
                 program.setAttributeArray("inPosition", mSrcMesh.array(), srcVtxCount);
                 program.setAttributeBuffer("inWorldPosition", mMeshTransformer.positions(), GL_FLOAT, 3);
                 program.setAttributeBuffer("inXArrow", mMeshTransformer.xArrows(), GL_FLOAT, 3);
                 program.setAttributeBuffer("inYArrow", mMeshTransformer.yArrows(), GL_FLOAT, 3);
+                program.setAttributeArray("inMask", mVertexMask, mVertexMaskCount);
 
                 program.setUniformValue("uBrushCenter", mBrushCenter);
                 program.setUniformValue("uBrushVel", mBrushVel);
@@ -191,9 +204,11 @@ namespace ffd {
                 ggl.glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, mOutMesh.id());
                 ggl.glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 1, mOutWeight.id());
             } else if (mType == Type_Eraser) {
+                XC_ASSERT(mVertexMask && mVertexMaskCount == srcVtxCount);
                 program.setAttributeArray("inPosition", mSrcMesh.array(), srcVtxCount);
                 program.setAttributeBuffer("inWorldPosition", mMeshTransformer.positions(), GL_FLOAT, 3);
                 program.setAttributeArray("inOriginPosition", mOriginMesh, srcVtxCount);
+                program.setAttributeArray("inMask", mVertexMask, mVertexMaskCount);
 
                 program.setUniformValue("uBrushCenter", mBrushCenter);
                 program.setUniformValue("uBrushRadius", (float)mParam.eraseRadius);
@@ -201,7 +216,9 @@ namespace ffd {
 
                 ggl.glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, mOutMesh.id());
             } else if (mType == Type_Focuser) {
+                XC_ASSERT(mVertexMask && mVertexMaskCount == srcVtxCount);
                 program.setAttributeBuffer("inWorldPosition", mMeshTransformer.positions(), GL_FLOAT, 3);
+                program.setAttributeArray("inMask", mVertexMask, mVertexMaskCount);
 
                 program.setUniformValue("uBrushCenter", mBrushCenter);
                 program.setUniformValue("uBrushRadius", mParam.focusRadius);
@@ -322,6 +339,13 @@ namespace ffd {
                     QVector2D::dotProduct(mBrushVel, yArrow) / (lenY * lenY)
                 );
             }
+        } else if (mType == Type_MaskSelector) {
+            mMeshTransformer.positions().bind();
+            ggl.glGetBufferSubData(
+                GL_ARRAY_BUFFER, 0, sizeof(gl::Vector3) * mVtxCount, mDstMesh.data()
+            );
+            mMeshTransformer.positions().release();
+            GL_CHECK_ERROR();
         } else if (mType == Type_Focuser) {
             mDstWeight.reset(new GLfloat[mVtxCount]);
 

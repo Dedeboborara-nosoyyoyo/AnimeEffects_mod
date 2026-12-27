@@ -6,9 +6,13 @@ namespace ctrl {
 class FFDParam {
 public:
     enum Type { Type_Drag, Type_Pencil, Type_Eraser, Type_TERM };
+    enum MaskTool { MaskTool_None, MaskTool_Freehand, MaskTool_Polygon, MaskTool_TERM };
 
     FFDParam():
         type(Type_Pencil),
+        maskTool(MaskTool_None),
+        maskInverted(false),
+        maskClearRequest(0),
         hardness(1),
         radius(100),
         pressure(0.5f),
@@ -23,6 +27,9 @@ public:
         softHardness(0),
         hullVertices(false) {}
     Type type;
+    MaskTool maskTool;
+    bool maskInverted;
+    unsigned int maskClearRequest;
 
     // deformer
     int hardness; // 0, 1, 2

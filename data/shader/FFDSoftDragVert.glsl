@@ -5,6 +5,7 @@ in vec3 inWorldPosition;
 in vec3 inXArrow;
 in vec3 inYArrow;
 in float inHullWeight;
+in float inMask;
 
 out vec3 outPosition;
 
@@ -32,5 +33,5 @@ void main(void)
         dot(uBrushVel, inYArrow.xy) / (lenY * lenY)
     );
 
-    outPosition = inPosition + vec3(localVelocity * influence, 0.0);
+    outPosition = inPosition + vec3(localVelocity * influence * inMask, 0.0);
 }

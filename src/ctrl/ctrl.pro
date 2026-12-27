@@ -106,6 +106,7 @@ SOURCES += \
     ffd/ffd_Target.cpp \
     ffd/ffd_DragMode.cpp \
     ffd/ffd_BrushMode.cpp \
+    ffd/ffd_MaskMode.cpp \
     CmndName.cpp \
     VideoFormat.cpp \
     PoseParam.cpp \
@@ -195,6 +196,7 @@ HEADERS += \
     time/time_Scaler.h \
     time/time_Current.h \
     ffd/ffd_Target.h \
+    ffd/ffd_MaskMode.h \
     ffd/ffd_IMode.h \
     ffd/ffd_DragMode.h \
     ffd/ffd_BrushMode.h \

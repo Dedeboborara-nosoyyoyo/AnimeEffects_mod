@@ -7,7 +7,7 @@ namespace ffd {
     //-------------------------------------------------------------------------------------------------
     Target::Target(): node(), keyOwner(), task() {}
 
-    Target::Target(core::ObjectNode* aNode): node(aNode), keyOwner(), task() {}
+    Target::Target(core::ObjectNode* aNode): node(aNode), keyOwner(), task(), deformationMask() {}
 
     Target::~Target() {
         keyOwner.deleteOwnsKey();
@@ -17,6 +17,12 @@ namespace ffd {
     }
 
     bool Target::isValid() const { return (bool)node && (bool)keyOwner; }
+
+    void Target::resetDeformationMask(int aVertexCount) {
+        if (deformationMask.size() != aVertexCount) {
+            deformationMask.fill(1.0f, aVertexCount);
+        }
+    }
 
     //-------------------------------------------------------------------------------------------------
     bool Targets::hasValidTarget() const {

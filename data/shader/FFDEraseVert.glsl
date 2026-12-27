@@ -5,6 +5,7 @@
 in vec3 inPosition;
 in vec3 inWorldPosition;
 in vec3 inOriginPosition;
+in float inMask;
 
 out vec3 outPosition;
 out float outPower;
@@ -30,7 +31,7 @@ void main(void)
     rate *= rate;
 #endif
 
-    float power = uBrushPressure * (1.0 - rate);
+    float power = uBrushPressure * (1.0 - rate) * inMask;
     outPosition = inOriginPosition + (1.0 - power) * (inPosition - inOriginPosition);
-    outPower = 1.0 - linearRate;
+    outPower = (1.0 - linearRate) * inMask;
 }

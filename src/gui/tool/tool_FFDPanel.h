@@ -37,6 +37,11 @@ namespace tool {
         GUIResources& mResources;
         ctrl::FFDParam mParam;
         QScopedPointer<SingleOutItem> mTypeGroup;
+        QScopedPointer<QButtonGroup> mMaskToolGroup;
+        QPushButton* mFreehandLasso;
+        QPushButton* mPolygonLasso;
+        QScopedPointer<CheckBoxItem> mProtectOutside;
+        QPushButton* mClearMaskButton;
         QScopedPointer<SingleOutItem> mHardnessGroup;
         QLabel* mRadiusAmountLabel;
         QSpinBox* mRadiusAmount;
@@ -50,6 +55,7 @@ namespace tool {
         QScopedPointer<CheckBoxItem> mHullVertices;
         QScopedPointer<SliderItem> mSoftRadius;
         QScopedPointer<SingleOutItem> mSoftHardness;
+        void updateMaskToolSelection();
     };
 
 } // namespace tool

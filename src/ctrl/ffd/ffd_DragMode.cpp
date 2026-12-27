@@ -111,6 +111,7 @@ namespace ffd {
 
             // set task type
             task->setType(Task::Type_Focuser);
+            task->setVertexMask(mTargets[i]->deformationMask.constData(), mTargets[i]->deformationMask.size());
 
             // write vertex positions
             task->writeSrc(node->timeLine()->current(), key->data().positions(), *mesh, mParam);
@@ -177,6 +178,9 @@ namespace ffd {
             // set task type
             const bool softSelection = mParam.softSelection;
             task->setType(softSelection ? Task::Type_SoftDragger : Task::Type_Dragger);
+            task->setVertexMask(
+                mFocusTarget->deformationMask.constData(), mFocusTarget->deformationMask.size()
+            );
             if (!softSelection) {
                 task->setDragIndex(mFocusIndex);
             }

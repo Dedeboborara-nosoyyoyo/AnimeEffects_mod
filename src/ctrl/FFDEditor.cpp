@@ -17,6 +17,7 @@ FFDEditor::FFDEditor(Project& aProject, DriverResources& aDriverResources, UILog
     mUILogger(aUILogger),
     mParam(),
     mCurrent(),
+    mMaskPolygon(),
     mRootTarget(),
     mTargets() {
     // setup shader
@@ -173,6 +174,7 @@ void FFDEditor::finalize() {
     mCurrent.reset();
     qDeleteAll(mTargets);
     mTargets.clear();
+    mMaskPolygon.clear();
     mRootTarget = nullptr;
 }
 
@@ -194,9 +196,18 @@ bool FFDEditor::setTarget(ObjectNode* aTarget) {
 
 void FFDEditor::updateParam(const FFDParam& aParam) {
     auto prevType = mParam.type;
+    auto prevMaskTool = mParam.maskTool;
+    const bool invertChanged = mParam.maskInverted != aParam.maskInverted;
+    const bool clearRequested = mParam.maskClearRequest != aParam.maskClearRequest;
     mParam = aParam;
 
-    if (prevType != mParam.type) {
+    if (clearRequested) {
+        clearMask();
+    }
+    if (invertChanged && !mMaskPolygon.isEmpty()) {
+        invertMask();
+    }
+    if (prevType != mParam.type || prevMaskTool != mParam.maskTool) {
         resetCurrentTarget();
     }
     if (mCurrent) {
@@ -205,7 +216,7 @@ void FFDEditor::updateParam(const FFDParam& aParam) {
 }
 
 bool FFDEditor::canAdjustBrushRadius() const {
-    return mCurrent && (
+    return mParam.maskTool == FFDParam::MaskTool_None && mCurrent && (
         mParam.type == FFDParam::Type_Pencil || mParam.type == FFDParam::Type_Eraser ||
         (mParam.type == FFDParam::Type_Drag && mParam.softSelection)
     );
@@ -227,7 +238,10 @@ bool FFDEditor::updateCursor(const CameraInfo& aCamera, const AbstractCursor& aC
     return false;
 }
 
-void FFDEditor::updateEvent(EventType) { resetCurrentTarget(); }
+void FFDEditor::updateEvent(EventType) {
+    clearMask();
+    resetCurrentTarget();
+}
 
 core::LayerMesh* FFDEditor::getCurrentAreaMesh(core::ObjectNode& aNode) const {
     if (!aNode.timeLine())
@@ -267,6 +281,7 @@ bool FFDEditor::resetCurrentTarget(QString* aMessage) {
                 );
             }
             mTargets.back()->task->resetDst(areaMesh->vertexCount());
+            mTargets.back()->resetDeformationMask(areaMesh->vertexCount());
         }
     }
 
@@ -306,6 +321,12 @@ void FFDEditor::createMode() {
     if (!mTargets.hasValidTarget())
         return;
 
+    if (mParam.maskTool != FFDParam::MaskTool_None) {
+        mCurrent.reset(new ffd::MaskMode(mTargets, mParam, mMaskPolygon));
+        mCurrent->updateParam(mParam);
+        return;
+    }
+
     switch (mParam.type) {
     case FFDParam::Type_Drag:
         mCurrent.reset(new ffd::DragMode(mProject, mTargets));
@@ -324,8 +345,42 @@ void FFDEditor::createMode() {
 }
 
 void FFDEditor::renderQt(const RenderInfo& aInfo, QPainter& aPainter) {
+    if (!mMaskPolygon.isEmpty()) {
+        QPolygonF screenPolygon;
+        for (const QPointF& point : mMaskPolygon) {
+            screenPolygon.append(aInfo.camera.toScreenPos(point));
+        }
+
+        const QColor color = mParam.maskInverted ? QColor(80, 180, 255) : QColor(255, 90, 90);
+        aPainter.save();
+        aPainter.setRenderHint(QPainter::Antialiasing, true);
+        aPainter.setPen(QPen(color, 1.5));
+        aPainter.setBrush(QColor(color.red(), color.green(), color.blue(), 36));
+        aPainter.drawPolygon(screenPolygon);
+        aPainter.restore();
+    }
     if (mCurrent) {
         mCurrent->renderQt(aInfo, aPainter);
+    }
+}
+
+void FFDEditor::clearMask() {
+    for (auto target : mTargets) {
+        if (target) {
+            target->deformationMask.fill(1.0f);
+        }
+    }
+    mMaskPolygon.clear();
+}
+
+void FFDEditor::invertMask() {
+    for (auto target : mTargets) {
+        if (!target) {
+            continue;
+        }
+        for (int i = 0; i < target->deformationMask.size(); ++i) {
+            target->deformationMask[i] = 1.0f - target->deformationMask[i];
+        }
     }
 }
 

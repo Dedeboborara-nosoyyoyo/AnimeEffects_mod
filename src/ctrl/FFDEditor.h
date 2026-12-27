@@ -2,6 +2,7 @@
 #define CTRL_FFDEDITOR_H
 
 #include <QScopedPointer>
+#include <QPolygonF>
 #include "util/Circle.h"
 #include "core/Project.h"
 #include "core/ObjectNode.h"
@@ -15,6 +16,7 @@
 #include "ctrl/UILogger.h"
 #include "ctrl/ffd/ffd_Target.h"
 #include "ctrl/ffd/ffd_IMode.h"
+#include "ctrl/ffd/ffd_MaskMode.h"
 
 namespace ctrl {
 
@@ -38,6 +40,8 @@ private:
     bool resetCurrentTarget(QString* aMessage = nullptr);
     void updateTargetsKeys();
     void createMode();
+    void clearMask();
+    void invertMask();
     void finalize();
 
     core::Project& mProject;
@@ -45,6 +49,7 @@ private:
     UILogger& mUILogger;
     FFDParam mParam;
     QScopedPointer<ffd::IMode> mCurrent;
+    QPolygonF mMaskPolygon;
 
     // target info
     core::ObjectNode* mRootTarget;

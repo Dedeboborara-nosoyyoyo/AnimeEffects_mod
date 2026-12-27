@@ -2,6 +2,7 @@
 #define CTRL_FFD_TARGET_H
 
 #include <QScopedPointer>
+#include <QVector>
 #include "ctrl/ffd/ffd_KeyOwner.h"
 #include "ctrl/ffd/ffd_Task.h"
 
@@ -14,9 +15,11 @@ namespace ffd {
         Target(core::ObjectNode* aNode);
         ~Target();
         bool isValid() const;
+        void resetDeformationMask(int aVertexCount);
         core::ObjectNode* node;
         ffd::KeyOwner keyOwner;
         QScopedPointer<ffd::Task> task;
+        QVector<GLfloat> deformationMask;
     };
 
     class Targets: public QVector<Target*> {

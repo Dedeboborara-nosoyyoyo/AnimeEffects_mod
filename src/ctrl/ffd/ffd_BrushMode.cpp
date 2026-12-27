@@ -119,6 +119,7 @@ namespace ffd {
 
             // set task type
             task->setType(mParam.type == FFDParam::Type_Pencil ? Task::Type_Deformer : Task::Type_Eraser);
+            task->setVertexMask(mTargets[i]->deformationMask.constData(), mTargets[i]->deformationMask.size());
 
             // write vertex positions
             task->writeSrc(node->timeLine()->current(), key->data().positions(), *mesh, mParam);

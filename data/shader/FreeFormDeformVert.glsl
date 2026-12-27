@@ -10,6 +10,7 @@ in vec3 inPosition;
 in vec3 inWorldPosition;
 in vec3 inXArrow;
 in vec3 inYArrow;
+in float inMask;
 
 out vec3 outPosition;
 out float outWeight;
@@ -48,8 +49,8 @@ void main(void)
         vel.z = 0.0;
     }
 
-    float power = uBrushPressure * (1.0 - rate);
+    float power = uBrushPressure * (1.0 - rate) * inMask;
     outPosition = inPosition + power * vel;
     float blurRate = min(max(distance - uBrushRadius, 0.0) / (0.5 * uBrushRadius), 1.0);
-    outWeight = (1.0 - blurRate);
+    outWeight = (1.0 - blurRate) * inMask;
 }

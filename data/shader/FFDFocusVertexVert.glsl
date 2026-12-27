@@ -1,6 +1,7 @@
 #version 330
 
 in vec3 inWorldPosition;
+in float inMask;
 
 out vec3 outPosition;
 out float outWeight;
@@ -12,5 +13,5 @@ void main(void)
 {
     float distance = length(inWorldPosition.xy - uBrushCenter);
     outPosition = inWorldPosition;
-    outWeight = 1.0 - min(distance / uBrushRadius, 1.0);
+    outWeight = (1.0 - min(distance / uBrushRadius, 1.0)) * inMask;
 }

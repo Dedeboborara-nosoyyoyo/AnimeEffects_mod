@@ -21,13 +21,22 @@ namespace ffd {
     // You can set a same buffer to src and dst.
     class Task: public gl::Task {
     public:
-        enum Type { Type_Deformer, Type_Eraser, Type_Focuser, Type_Dragger, Type_SoftDragger, Type_TERM };
+        enum Type {
+            Type_Deformer,
+            Type_Eraser,
+            Type_Focuser,
+            Type_Dragger,
+            Type_SoftDragger,
+            Type_MaskSelector,
+            Type_TERM
+        };
 
         Task(TaskResource& aResource, core::MeshTransformerResource& aMeshRes);
 
         void setType(Type aType);
         void setDragIndex(int aIndex); // for Dragger
         void setHullWeights(const GLfloat* aWeights, int aCount);
+        void setVertexMask(const GLfloat* aMask, int aCount);
 
         void resetDst(int aVtxCount);
         void writeSrc(
@@ -83,6 +92,8 @@ namespace ffd {
         QVector2D mDragMove;
         const GLfloat* mHullWeights;
         int mHullWeightCount;
+        const GLfloat* mVertexMask;
+        int mVertexMaskCount;
     };
 
 } // namespace ffd
