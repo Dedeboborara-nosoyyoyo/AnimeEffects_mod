@@ -50,6 +50,8 @@ namespace ffd {
 
         gl::Vector3* dstMesh() const { return mDstMesh.data(); }
         size_t dstSize() const { return sizeof(gl::Vector3) * mVtxCount; }
+        QVector2D dstXArrow(int aIndex) const { return mDstXArrow[aIndex].pos2D(); }
+        QVector2D dstYArrow(int aIndex) const { return mDstYArrow[aIndex].pos2D(); }
 
         QVector2D dragMove() const { return mDragMove; } // for Dragger
         int focusIndex() const { return mFocusIndex; } // for Focuser
@@ -78,6 +80,8 @@ namespace ffd {
 
         const gl::Vector3* mOriginMesh;
         QScopedArrayPointer<gl::Vector3> mDstMesh;
+        QScopedArrayPointer<gl::Vector3> mDstXArrow;
+        QScopedArrayPointer<gl::Vector3> mDstYArrow;
         QScopedArrayPointer<GLfloat> mDstWeight;
         int mVtxCount;
         int mDstBufferCount;

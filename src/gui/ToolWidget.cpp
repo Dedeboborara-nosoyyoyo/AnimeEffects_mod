@@ -18,6 +18,7 @@ ToolWidget::ToolWidget(
     mViewPanel(),
     mModePanel(),
     mDriver(),
+    mFFDTransformSlot(),
     mToolType(ctrl::ToolType_TERM),
     mSRTPanel(),
     mFFDPanel(),
@@ -98,10 +99,23 @@ void ToolWidget::setDriver(ctrl::Driver* aDriver) {
     mDriver = aDriver;
 
     if (mDriver) {
+        mFFDTransformSlot = mDriver->onFFDTransformStateChanged.connect(
+            [this](bool aIsActive) { mFFDPanel->setFreeTransformActive(aIsActive); }
+        );
         mDriver->setTool(mToolType);
         setPanelActivity(true);
     } else {
         setPanelActivity(false);
+    }
+}
+
+void ToolWidget::prepareForContextChange(const QString& aReason) {
+    if (mDriver) {
+        mDriver->prepareForContextChange(aReason);
+        if (mFFDTransformSlot.isValid()) {
+            mDriver->onFFDTransformStateChanged.disconnect(mFFDTransformSlot);
+            mFFDTransformSlot = util::SlotId();
+        }
     }
 }
 

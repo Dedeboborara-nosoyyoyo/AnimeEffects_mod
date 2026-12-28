@@ -26,6 +26,7 @@ namespace tool {
 
         const ctrl::FFDParam& param() const { return mParam; }
         void adjustBrushRadiusBySteps(int aSteps);
+        void setFreeTransformActive(bool aIsActive);
 
         // boost like signals
         util::Signaler<void(bool)> onParamUpdated;
@@ -44,6 +45,11 @@ namespace tool {
         QPushButton* mSubtractMask;
         QPushButton* mAddMask;
         QPushButton* mClearMaskButton;
+        QScopedPointer<CheckBoxItem> mProtectOutsideSelection;
+        QPushButton* mFreeTransformButton;
+        QPushButton* mAcceptTransformButton;
+        QPushButton* mCancelTransformButton;
+        bool mTransformEditing;
         QScopedPointer<SingleOutItem> mHardnessGroup;
         QLabel* mRadiusAmountLabel;
         QSpinBox* mRadiusAmount;

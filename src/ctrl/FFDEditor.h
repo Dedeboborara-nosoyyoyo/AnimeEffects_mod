@@ -3,6 +3,7 @@
 
 #include <QScopedPointer>
 #include <QPolygonF>
+#include "util/Signaler.h"
 #include "util/Circle.h"
 #include "core/Project.h"
 #include "core/ObjectNode.h"
@@ -28,12 +29,15 @@ public:
     virtual bool setTarget(core::ObjectNode* aTarget);
 
     void updateParam(const FFDParam& aParam);
+    void prepareForContextChange(const QString& aReason);
     bool canAdjustBrushRadius() const;
     void setBrushRadiusAdjustmentActive(bool aIsActive);
     virtual bool updateCursor(const core::CameraInfo& aCamera, const core::AbstractCursor& aCursor);
     virtual void updateEvent(EventType);
 
     virtual void renderQt(const core::RenderInfo& aInfo, QPainter& aPainter);
+
+    util::Signaler<void(bool)> onTransformStateChanged;
 
 private:
     core::LayerMesh* getCurrentAreaMesh(core::ObjectNode& aNode) const;
@@ -42,12 +46,14 @@ private:
     void createMode();
     void clearMask();
     void finalize();
+    void resolvePendingTransform(const QString& aReason);
 
     core::Project& mProject;
     DriverResources& mDriverResources;
     UILogger& mUILogger;
     FFDParam mParam;
     QScopedPointer<ffd::IMode> mCurrent;
+    ffd::MaskMode* mMaskMode;
     QPolygonF mMaskPolygon;
 
     // target info

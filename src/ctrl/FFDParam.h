@@ -14,6 +14,10 @@ public:
         maskTool(MaskTool_Freehand),
         maskOperation(MaskOperation_Add),
         maskClearRequest(0),
+        maskProtectOutside(false),
+        freeTransformStartRequest(0),
+        freeTransformAcceptRequest(0),
+        freeTransformCancelRequest(0),
         hardness(1),
         radius(100),
         pressure(0.5f),
@@ -31,6 +35,10 @@ public:
     MaskTool maskTool;
     MaskOperation maskOperation;
     unsigned int maskClearRequest;
+    bool maskProtectOutside;
+    unsigned int freeTransformStartRequest;
+    unsigned int freeTransformAcceptRequest;
+    unsigned int freeTransformCancelRequest;
 
     // deformer
     int hardness; // 0, 1, 2

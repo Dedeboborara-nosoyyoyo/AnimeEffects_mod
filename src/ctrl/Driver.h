@@ -26,6 +26,7 @@ public:
     void setTarget(core::ObjectNode* aNode);
     core::ObjectNode* currentTarget() const { return mCurrentNode; }
     void setTool(ToolType aType);
+    void prepareForContextChange(const QString& aReason);
     bool canAdjustBrushRadius() const;
     bool beginBrushRadiusAdjustment();
     void endBrushRadiusAdjustment();
@@ -47,6 +48,7 @@ public:
     void updateParam(const BoneParam& aParam);
     void updateParam(const PoseParam& aParam);
     void updateParam(const MeshParam& aParam);
+    util::Signaler<void(bool)> onFFDTransformStateChanged;
     bool copyImageMeshData();
     bool pasteMeshData();
     bool copyMeshAndFFDData();

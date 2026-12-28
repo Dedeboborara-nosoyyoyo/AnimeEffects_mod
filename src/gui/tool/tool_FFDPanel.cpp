@@ -21,6 +21,11 @@ namespace tool {
         mSubtractMask(),
         mAddMask(),
         mClearMaskButton(),
+        mProtectOutsideSelection(),
+        mFreeTransformButton(),
+        mAcceptTransformButton(),
+        mCancelTransformButton(),
+        mTransformEditing(false),
         mHardnessGroup(),
         mRadiusAmountLabel(),
         mRadiusAmount(),
@@ -116,6 +121,39 @@ namespace tool {
         mClearMaskButton->connect(mClearMaskButton, &QPushButton::clicked, [=]() {
             ++this->mParam.maskClearRequest;
             this->onParamUpdated(false);
+        });
+
+        mProtectOutsideSelection.reset(new CheckBoxItem(tr("Protect outside selection"), this));
+        mProtectOutsideSelection->setToolTip(
+            tr("Block vertices outside the lasso and leave the vertices inside it free to deform.")
+        );
+        mProtectOutsideSelection->setChecked(mParam.maskProtectOutside);
+        mProtectOutsideSelection->connect([=](bool aChecked) {
+            this->mParam.maskProtectOutside = aChecked;
+            this->onParamUpdated(false);
+        });
+
+        mFreeTransformButton = new QPushButton(tr("Free Transform"), this);
+        mFreeTransformButton->setFocusPolicy(Qt::NoFocus);
+        mFreeTransformButton->setToolTip(
+            tr("Transform free vertices with eight handles; drag the frame edge to rotate, or drag the center marker to move the pivot.")
+        );
+        mFreeTransformButton->connect(mFreeTransformButton, &QPushButton::clicked, [=]() {
+            ++this->mParam.freeTransformStartRequest;
+            this->onParamUpdated(true);
+        });
+        mAcceptTransformButton = new QPushButton(tr("Accept"), this);
+        mCancelTransformButton = new QPushButton(tr("Cancel"), this);
+        for (QPushButton* button : {mAcceptTransformButton, mCancelTransformButton}) {
+            button->setFocusPolicy(Qt::NoFocus);
+        }
+        mAcceptTransformButton->connect(mAcceptTransformButton, &QPushButton::clicked, [=]() {
+            ++this->mParam.freeTransformAcceptRequest;
+            this->onParamUpdated(true);
+        });
+        mCancelTransformButton->connect(mCancelTransformButton, &QPushButton::clicked, [=]() {
+            ++this->mParam.freeTransformCancelRequest;
+            this->onParamUpdated(true);
         });
         updateMaskToolSelection();
 
@@ -246,11 +284,17 @@ namespace tool {
 
     void FFDPanel::updateTypeParam(ctrl::FFDParam::Type aType) {
         const bool showMask = aType == ctrl::FFDParam::Type_Select;
-        mFreehandLasso->setVisible(showMask);
-        mPolygonLasso->setVisible(showMask);
-        mSubtractMask->setVisible(showMask);
-        mAddMask->setVisible(showMask);
-        mClearMaskButton->setVisible(showMask);
+        const bool showSelectionEdit = showMask && !mTransformEditing;
+        mFreehandLasso->setVisible(showSelectionEdit);
+        mPolygonLasso->setVisible(showSelectionEdit);
+        mSubtractMask->setVisible(showSelectionEdit);
+        mAddMask->setVisible(showSelectionEdit);
+        mClearMaskButton->setVisible(showSelectionEdit);
+        mProtectOutsideSelection->setVisible(showSelectionEdit);
+        mFreeTransformButton->setVisible(showMask);
+        mFreeTransformButton->setEnabled(!mTransformEditing);
+        mAcceptTransformButton->setVisible(showMask && mTransformEditing);
+        mCancelTransformButton->setVisible(showMask && mTransformEditing);
 
         const bool showPencil = (aType == ctrl::FFDParam::Type_Pencil);
         const bool showEraser = (aType == ctrl::FFDParam::Type_Eraser);
@@ -286,18 +330,30 @@ namespace tool {
         if (mParam.type == ctrl::FFDParam::Type_Select) {
             const int buttonGap = 5;
             const int maskButtonWidth = (itemWidth - buttonGap) / 2;
-            mFreehandLasso->setGeometry(curPos.x(), curPos.y(), maskButtonWidth, 25);
-            mPolygonLasso->setGeometry(
-                curPos.x() + maskButtonWidth + buttonGap, curPos.y(), maskButtonWidth, 25
-            );
+            if (!mTransformEditing) {
+                mFreehandLasso->setGeometry(curPos.x(), curPos.y(), maskButtonWidth, 25);
+                mPolygonLasso->setGeometry(
+                    curPos.x() + maskButtonWidth + buttonGap, curPos.y(), maskButtonWidth, 25
+                );
+                curPos.setY(curPos.y() + 30);
+                mSubtractMask->setGeometry(curPos.x(), curPos.y(), maskButtonWidth, 25);
+                mAddMask->setGeometry(
+                    curPos.x() + maskButtonWidth + buttonGap, curPos.y(), maskButtonWidth, 25
+                );
+                curPos.setY(curPos.y() + 30);
+                mClearMaskButton->setGeometry(curPos.x(), curPos.y(), itemWidth, 25);
+                curPos.setY(curPos.y() + 30);
+                curPos.setY(mProtectOutsideSelection->updateGeometry(curPos, itemWidth) + curPos.y() + 3);
+            }
+            mFreeTransformButton->setGeometry(curPos.x(), curPos.y(), itemWidth, 25);
             curPos.setY(curPos.y() + 30);
-            mSubtractMask->setGeometry(curPos.x(), curPos.y(), maskButtonWidth, 25);
-            mAddMask->setGeometry(
-                curPos.x() + maskButtonWidth + buttonGap, curPos.y(), maskButtonWidth, 25
-            );
-            curPos.setY(curPos.y() + 30);
-            mClearMaskButton->setGeometry(curPos.x(), curPos.y(), itemWidth, 25);
-            curPos.setY(curPos.y() + 30);
+            if (mTransformEditing) {
+                mAcceptTransformButton->setGeometry(curPos.x(), curPos.y(), maskButtonWidth, 25);
+                mCancelTransformButton->setGeometry(
+                    curPos.x() + maskButtonWidth + buttonGap, curPos.y(), maskButtonWidth, 25
+                );
+                curPos.setY(curPos.y() + 30);
+            }
         } else if (mParam.type == ctrl::FFDParam::Type_Drag) {
             curPos.setY(mSoftSelection->updateGeometry(curPos, itemWidth) + curPos.y() + 5);
             if (mParam.softSelection) {
@@ -332,6 +388,15 @@ namespace tool {
         this->setGeometry(aPos.x(), aPos.y(), aWidth, curPos.y());
 
         return aPos.y() + curPos.y();
+    }
+
+    void FFDPanel::setFreeTransformActive(bool aIsActive) {
+        if (mTransformEditing == aIsActive) {
+            return;
+        }
+        mTransformEditing = aIsActive;
+        updateTypeParam(mParam.type);
+        updateGeometry(pos(), width());
     }
 
     void FFDPanel::adjustBrushRadiusBySteps(int aSteps) {

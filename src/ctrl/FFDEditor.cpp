@@ -5,6 +5,8 @@
 #include "ctrl/ffd/ffd_DragMode.h"
 #include "gl/Util.h"
 #include "gl/ComputeTexture1D.h"
+#include <QPushButton>
+#include <QMessageBox>
 
 using namespace core;
 
@@ -17,6 +19,7 @@ FFDEditor::FFDEditor(Project& aProject, DriverResources& aDriverResources, UILog
     mUILogger(aUILogger),
     mParam(),
     mCurrent(),
+    mMaskMode(nullptr),
     mMaskPolygon(),
     mRootTarget(),
     mTargets() {
@@ -171,6 +174,7 @@ FFDEditor::FFDEditor(Project& aProject, DriverResources& aDriverResources, UILog
 FFDEditor::~FFDEditor() { finalize(); }
 
 void FFDEditor::finalize() {
+    mMaskMode = nullptr;
     mCurrent.reset();
     qDeleteAll(mTargets);
     mTargets.clear();
@@ -179,6 +183,9 @@ void FFDEditor::finalize() {
 }
 
 bool FFDEditor::setTarget(ObjectNode* aTarget) {
+    if (aTarget != mRootTarget) {
+        resolvePendingTransform(UILog::tr("layer"));
+    }
     finalize();
 
     mRootTarget = aTarget;
@@ -197,6 +204,12 @@ bool FFDEditor::setTarget(ObjectNode* aTarget) {
 void FFDEditor::updateParam(const FFDParam& aParam) {
     auto prevType = mParam.type;
     const bool clearRequested = mParam.maskClearRequest != aParam.maskClearRequest;
+    const bool startTransform = mParam.freeTransformStartRequest != aParam.freeTransformStartRequest;
+    const bool acceptTransform = mParam.freeTransformAcceptRequest != aParam.freeTransformAcceptRequest;
+    const bool cancelTransform = mParam.freeTransformCancelRequest != aParam.freeTransformCancelRequest;
+    if (prevType != aParam.type) {
+        resolvePendingTransform(UILog::tr("tool"));
+    }
     mParam = aParam;
 
     if (clearRequested) {
@@ -208,7 +221,21 @@ void FFDEditor::updateParam(const FFDParam& aParam) {
     if (mCurrent) {
         mCurrent->updateParam(aParam);
     }
+    if (mMaskMode) {
+        if (startTransform && !mMaskMode->beginFreeTransform(mProject.animator().currentFrame().get())) {
+            onTransformStateChanged(false);
+            mUILogger.pushLog(UILog::tr("Free Transform : No free vertices to transform."), UILogType_Warn);
+        } else if (acceptTransform) {
+            mMaskMode->acceptFreeTransform();
+            resetCurrentTarget();
+        } else if (cancelTransform) {
+            mMaskMode->cancelFreeTransform();
+            resetCurrentTarget();
+        }
+    }
 }
+
+void FFDEditor::prepareForContextChange(const QString& aReason) { resolvePendingTransform(aReason); }
 
 bool FFDEditor::canAdjustBrushRadius() const {
     return mParam.type != FFDParam::Type_Select && mCurrent && (
@@ -233,9 +260,54 @@ bool FFDEditor::updateCursor(const CameraInfo& aCamera, const AbstractCursor& aC
     return false;
 }
 
-void FFDEditor::updateEvent(EventType) {
+void FFDEditor::updateEvent(EventType aType) {
+    if (mMaskMode && mMaskMode->suppressingEvents()) {
+        return;
+    }
+    QString reason;
+    switch (aType) {
+    case EventType_Frame:
+        reason = UILog::tr("frame");
+        break;
+    case EventType_TimeKey:
+        reason = UILog::tr("key");
+        break;
+    case EventType_Tree:
+        reason = UILog::tr("layer or object");
+        break;
+    case EventType_Resource:
+        reason = UILog::tr("resource");
+        break;
+    case EventType_ProjectAttribute:
+        reason = UILog::tr("project settings");
+        break;
+    }
+    resolvePendingTransform(reason);
     clearMask();
     resetCurrentTarget();
+}
+
+void FFDEditor::resolvePendingTransform(const QString& aReason) {
+    if (!mMaskMode || !mMaskMode->freeTransformActive()) {
+        return;
+    }
+
+    QMessageBox dialog(
+        QMessageBox::Question,
+        UILog::tr("Free Transform"),
+        UILog::tr("A free transform is active. Apply it before changing %1?").arg(aReason),
+        QMessageBox::NoButton
+    );
+    QPushButton* applyButton = dialog.addButton(UILog::tr("Apply"), QMessageBox::AcceptRole);
+    dialog.addButton(UILog::tr("Discard"), QMessageBox::DestructiveRole);
+    dialog.setDefaultButton(applyButton);
+    dialog.exec();
+
+    if (dialog.clickedButton() == applyButton) {
+        mMaskMode->acceptFreeTransform();
+    } else {
+        mMaskMode->cancelFreeTransform();
+    }
 }
 
 core::LayerMesh* FFDEditor::getCurrentAreaMesh(core::ObjectNode& aNode) const {
@@ -245,6 +317,7 @@ core::LayerMesh* FFDEditor::getCurrentAreaMesh(core::ObjectNode& aNode) const {
 }
 
 bool FFDEditor::resetCurrentTarget(QString* aMessage) {
+    mMaskMode = nullptr;
     mCurrent.reset();
     QVector<ffd::Target*> prevTargets = mTargets;
     mTargets.clear();
@@ -317,7 +390,11 @@ void FFDEditor::createMode() {
         return;
 
     if (mParam.type == FFDParam::Type_Select) {
-        mCurrent.reset(new ffd::MaskMode(mTargets, mParam, mMaskPolygon));
+        mMaskMode = new ffd::MaskMode(
+            mProject, mTargets, mParam, mMaskPolygon,
+            [this](bool aIsActive) { onTransformStateChanged(aIsActive); }
+        );
+        mCurrent.reset(mMaskMode);
         mCurrent->updateParam(mParam);
         return;
     }

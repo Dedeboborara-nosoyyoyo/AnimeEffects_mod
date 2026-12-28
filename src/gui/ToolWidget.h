@@ -32,6 +32,7 @@ public:
     );
 
     void setDriver(ctrl::Driver* aDriver);
+    void prepareForContextChange(const QString& aReason);
     void adjustFFDBrushRadiusBySteps(int aSteps);
 
     util::Signaler<void()> onVisualUpdated;
@@ -80,6 +81,7 @@ private:
     tool::ViewPanel* mViewPanel;
     tool::ModePanel* mModePanel;
     ctrl::Driver* mDriver;
+    util::SlotId mFFDTransformSlot;
     ctrl::ToolType mToolType;
 
     tool::SRTPanel* mSRTPanel;

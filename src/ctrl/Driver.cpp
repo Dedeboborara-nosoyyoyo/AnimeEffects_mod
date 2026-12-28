@@ -40,6 +40,9 @@ void Driver::setTarget(core::ObjectNode* aNode) {
 
 void Driver::setTool(ToolType aType) {
     ScopeCounter counter(mOnUpdating);
+    if (mToolType == ToolType_FFD && mEditor && aType != mToolType) {
+        static_cast<FFDEditor*>(mEditor.data())->prepareForContextChange(UILog::tr("tool"));
+    }
     mToolType = aType;
     mEditor.reset();
 
@@ -53,10 +56,20 @@ void Driver::setTool(ToolType aType) {
     } else if (mToolType == ToolType_Mesh) {
         mEditor.reset(new MeshEditor(mProject, mUILogger));
     } else if (mToolType == ToolType_FFD) {
-        mEditor.reset(new FFDEditor(mProject, mResources, mUILogger));
+        auto editor = new FFDEditor(mProject, mResources, mUILogger);
+        editor->onTransformStateChanged.connect(
+            [this](bool aIsActive) { onFFDTransformStateChanged(aIsActive); }
+        );
+        mEditor.reset(editor);
     }
 
     setTarget(mCurrentNode);
+}
+
+void Driver::prepareForContextChange(const QString& aReason) {
+    if (mToolType == ToolType_FFD && mEditor) {
+        static_cast<FFDEditor*>(mEditor.data())->prepareForContextChange(aReason);
+    }
 }
 
 bool Driver::canAdjustBrushRadius() const {

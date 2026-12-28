@@ -472,6 +472,7 @@ void MainWindow::closeAllProjects() {
 }
 
 void MainWindow::resetProjectRefs(core::Project* aProject) {
+    mTool->prepareForContextChange(tr("project"));
     mCurrent = aProject;
 
     /// @note Maybe a sequence of connections is meaningful.

@@ -29,6 +29,8 @@ namespace ffd {
         mOutWeight(GL_TRANSFORM_FEEDBACK_BUFFER),
         mOriginMesh(),
         mDstMesh(),
+        mDstXArrow(),
+        mDstYArrow(),
         mDstWeight(),
         mVtxCount(),
         mDstBufferCount(),
@@ -73,6 +75,8 @@ namespace ffd {
         if (mDstBufferCount < aVtxCount) {
             mDstBufferCount = aVtxCount;
             mDstMesh.reset(new gl::Vector3[mVtxCount]);
+            mDstXArrow.reset(new gl::Vector3[mVtxCount]);
+            mDstYArrow.reset(new gl::Vector3[mVtxCount]);
             mOutMesh.resetData<gl::Vector3>(mVtxCount, GL_STREAM_COPY);
             mOutWeight.resetData<GLfloat>(mVtxCount, GL_STREAM_COPY);
         } else {
@@ -345,6 +349,16 @@ namespace ffd {
                 GL_ARRAY_BUFFER, 0, sizeof(gl::Vector3) * mVtxCount, mDstMesh.data()
             );
             mMeshTransformer.positions().release();
+            mMeshTransformer.xArrows().bind();
+            ggl.glGetBufferSubData(
+                GL_ARRAY_BUFFER, 0, sizeof(gl::Vector3) * mVtxCount, mDstXArrow.data()
+            );
+            mMeshTransformer.xArrows().release();
+            mMeshTransformer.yArrows().bind();
+            ggl.glGetBufferSubData(
+                GL_ARRAY_BUFFER, 0, sizeof(gl::Vector3) * mVtxCount, mDstYArrow.data()
+            );
+            mMeshTransformer.yArrows().release();
             GL_CHECK_ERROR();
         } else if (mType == Type_Focuser) {
             mDstWeight.reset(new GLfloat[mVtxCount]);
