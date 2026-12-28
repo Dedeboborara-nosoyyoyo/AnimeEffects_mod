@@ -17,6 +17,8 @@ namespace tool {
     public:
         SingleOutItem(int aButtonCount, const QSize& aButtonSize, QWidget* aParent);
         void setChoice(int aButtonIndex);
+        void setText(int aButtonIndex, const QString& aText);
+        void setGapAfter(int aButtonIndex, int aGap);
         void setToolTips(const QStringList& aTips);
         void setIcons(const QVector<QIcon*>& aIcons);
         void setIcons(const QVector<QIcon>& aIcons);
@@ -32,6 +34,8 @@ namespace tool {
         QVector<QPushButton*> mButtons;
         QSize mButtonSize;
         int mButtonNum;
+        int mGapAfterIndex;
+        int mGapSize;
     };
 
     //-------------------------------------------------------------------------------------------------

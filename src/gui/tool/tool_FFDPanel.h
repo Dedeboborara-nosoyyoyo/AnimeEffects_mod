@@ -38,9 +38,11 @@ namespace tool {
         ctrl::FFDParam mParam;
         QScopedPointer<SingleOutItem> mTypeGroup;
         QScopedPointer<QButtonGroup> mMaskToolGroup;
+        QScopedPointer<QButtonGroup> mMaskOperationGroup;
         QPushButton* mFreehandLasso;
         QPushButton* mPolygonLasso;
-        QScopedPointer<CheckBoxItem> mProtectOutside;
+        QPushButton* mSubtractMask;
+        QPushButton* mAddMask;
         QPushButton* mClearMaskButton;
         QScopedPointer<SingleOutItem> mHardnessGroup;
         QLabel* mRadiusAmountLabel;

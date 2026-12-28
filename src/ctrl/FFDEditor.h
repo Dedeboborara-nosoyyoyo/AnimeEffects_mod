@@ -41,7 +41,6 @@ private:
     void updateTargetsKeys();
     void createMode();
     void clearMask();
-    void invertMask();
     void finalize();
 
     core::Project& mProject;

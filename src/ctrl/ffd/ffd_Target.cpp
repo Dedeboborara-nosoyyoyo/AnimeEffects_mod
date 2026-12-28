@@ -7,7 +7,8 @@ namespace ffd {
     //-------------------------------------------------------------------------------------------------
     Target::Target(): node(), keyOwner(), task() {}
 
-    Target::Target(core::ObjectNode* aNode): node(aNode), keyOwner(), task(), deformationMask() {}
+    Target::Target(core::ObjectNode* aNode):
+        node(aNode), keyOwner(), task(), deformationMask(), blockedVertexPositions() {}
 
     Target::~Target() {
         keyOwner.deleteOwnsKey();
@@ -21,6 +22,7 @@ namespace ffd {
     void Target::resetDeformationMask(int aVertexCount) {
         if (deformationMask.size() != aVertexCount) {
             deformationMask.fill(1.0f, aVertexCount);
+            blockedVertexPositions.clear();
         }
     }
 

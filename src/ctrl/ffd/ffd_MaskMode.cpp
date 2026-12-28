@@ -95,7 +95,16 @@ namespace ffd {
                 const bool inside = mWorkingPolygon.containsPoint(
                     QPointF(worldPos.x(), worldPos.y()), Qt::OddEvenFill
                 );
-                target->deformationMask[i] = (inside == mParam.maskInverted) ? 1.0f : 0.0f;
+                if (inside) {
+                    target->deformationMask[i] =
+                        mParam.maskOperation == FFDParam::MaskOperation_Add ? 0.0f : 1.0f;
+                }
+            }
+            target->blockedVertexPositions.clear();
+            for (int i = 0; i < mesh->vertexCount(); ++i) {
+                if (target->deformationMask[i] <= 0.0f) {
+                    target->blockedVertexPositions.append(worldPositions[i].pos2D());
+                }
             }
         }
 

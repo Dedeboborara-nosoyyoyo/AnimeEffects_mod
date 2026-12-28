@@ -196,18 +196,13 @@ bool FFDEditor::setTarget(ObjectNode* aTarget) {
 
 void FFDEditor::updateParam(const FFDParam& aParam) {
     auto prevType = mParam.type;
-    auto prevMaskTool = mParam.maskTool;
-    const bool invertChanged = mParam.maskInverted != aParam.maskInverted;
     const bool clearRequested = mParam.maskClearRequest != aParam.maskClearRequest;
     mParam = aParam;
 
     if (clearRequested) {
         clearMask();
     }
-    if (invertChanged && !mMaskPolygon.isEmpty()) {
-        invertMask();
-    }
-    if (prevType != mParam.type || prevMaskTool != mParam.maskTool) {
+    if (prevType != mParam.type) {
         resetCurrentTarget();
     }
     if (mCurrent) {
@@ -216,7 +211,7 @@ void FFDEditor::updateParam(const FFDParam& aParam) {
 }
 
 bool FFDEditor::canAdjustBrushRadius() const {
-    return mParam.maskTool == FFDParam::MaskTool_None && mCurrent && (
+    return mParam.type != FFDParam::Type_Select && mCurrent && (
         mParam.type == FFDParam::Type_Pencil || mParam.type == FFDParam::Type_Eraser ||
         (mParam.type == FFDParam::Type_Drag && mParam.softSelection)
     );
@@ -321,7 +316,7 @@ void FFDEditor::createMode() {
     if (!mTargets.hasValidTarget())
         return;
 
-    if (mParam.maskTool != FFDParam::MaskTool_None) {
+    if (mParam.type == FFDParam::Type_Select) {
         mCurrent.reset(new ffd::MaskMode(mTargets, mParam, mMaskPolygon));
         mCurrent->updateParam(mParam);
         return;
@@ -351,14 +346,26 @@ void FFDEditor::renderQt(const RenderInfo& aInfo, QPainter& aPainter) {
             screenPolygon.append(aInfo.camera.toScreenPos(point));
         }
 
-        const QColor color = mParam.maskInverted ? QColor(80, 180, 255) : QColor(255, 90, 90);
         aPainter.save();
         aPainter.setRenderHint(QPainter::Antialiasing, true);
-        aPainter.setPen(QPen(color, 1.5));
-        aPainter.setBrush(QColor(color.red(), color.green(), color.blue(), 36));
+        aPainter.setPen(QPen(QColor(80, 210, 255), 1.5, Qt::DashLine));
+        aPainter.setBrush(Qt::NoBrush);
         aPainter.drawPolygon(screenPolygon);
         aPainter.restore();
     }
+    aPainter.save();
+    aPainter.setPen(Qt::NoPen);
+    aPainter.setBrush(QColor(255, 30, 30));
+    for (const auto target : mTargets) {
+        if (!target) {
+            continue;
+        }
+        for (const QVector2D& position : target->blockedVertexPositions) {
+            const QVector2D screenPos = aInfo.camera.toScreenPos(position);
+            aPainter.drawEllipse(screenPos.toPointF(), 3.0, 3.0);
+        }
+    }
+    aPainter.restore();
     if (mCurrent) {
         mCurrent->renderQt(aInfo, aPainter);
     }
@@ -368,20 +375,10 @@ void FFDEditor::clearMask() {
     for (auto target : mTargets) {
         if (target) {
             target->deformationMask.fill(1.0f);
+            target->blockedVertexPositions.clear();
         }
     }
     mMaskPolygon.clear();
-}
-
-void FFDEditor::invertMask() {
-    for (auto target : mTargets) {
-        if (!target) {
-            continue;
-        }
-        for (int i = 0; i < target->deformationMask.size(); ++i) {
-            target->deformationMask[i] = 1.0f - target->deformationMask[i];
-        }
-    }
 }
 
 } // namespace ctrl

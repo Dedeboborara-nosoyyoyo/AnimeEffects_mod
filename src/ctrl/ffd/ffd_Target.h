@@ -20,6 +20,7 @@ namespace ffd {
         ffd::KeyOwner keyOwner;
         QScopedPointer<ffd::Task> task;
         QVector<GLfloat> deformationMask;
+        QVector<QVector2D> blockedVertexPositions;
     };
 
     class Targets: public QVector<Target*> {

@@ -54,7 +54,7 @@ namespace tool {
 
     //-------------------------------------------------------------------------------------------------
     SingleOutItem::SingleOutItem(int aButtonCount, const QSize& aButtonSize, QWidget* aParent):
-        mGroup(), mButtons(), mButtonSize(aButtonSize), mButtonNum(aButtonCount) {
+        mGroup(), mButtons(), mButtonSize(aButtonSize), mButtonNum(aButtonCount), mGapAfterIndex(-1), mGapSize(0) {
         XC_PTR_ASSERT(aParent);
         mGroup = new QButtonGroup(aParent);
         mGroup->setExclusive(true);
@@ -109,6 +109,15 @@ namespace tool {
 
     void SingleOutItem::setChoice(int aButtonIndex) { mButtons.at(aButtonIndex)->setChecked(true); }
 
+    void SingleOutItem::setText(int aButtonIndex, const QString& aText) { mButtons.at(aButtonIndex)->setText(aText); }
+
+    void SingleOutItem::setGapAfter(int aButtonIndex, int aGap) {
+        XC_ASSERT(-1 <= aButtonIndex && aButtonIndex < mButtonNum);
+        XC_ASSERT(aGap >= 0);
+        mGapAfterIndex = aButtonIndex;
+        mGapSize = aGap;
+    }
+
     void SingleOutItem::connect(const std::function<void(int)>& aPressed) {
         for (int i = 0; i < mButtonNum; ++i) {
             mGroup->connect(mButtons[i], &QPushButton::pressed, [=]() { aPressed(i); });
@@ -116,6 +125,18 @@ namespace tool {
     }
 
     int SingleOutItem::updateGeometry(const QPoint& aPos, int aWidth) {
+        if (mGapAfterIndex >= 0 && mButtonNum * mButtonSize.width() + mGapSize <= aWidth) {
+            for (int i = 0; i < mButtonNum; ++i) {
+                const int gap = i > mGapAfterIndex ? mGapSize : 0;
+                mButtons[i]->setGeometry(
+                    aPos.x() + i * mButtonSize.width() + gap,
+                    aPos.y(),
+                    mButtonSize.width(),
+                    mButtonSize.height()
+                );
+            }
+            return mButtonSize.height();
+        }
         // type
         ItemTable table(aPos, aWidth, mButtonSize);
         for (auto button : mButtons) {

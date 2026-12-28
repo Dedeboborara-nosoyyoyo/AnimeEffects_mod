@@ -15,9 +15,11 @@ namespace tool {
         mParam(),
         mTypeGroup(),
         mMaskToolGroup(),
+        mMaskOperationGroup(),
         mFreehandLasso(),
         mPolygonLasso(),
-        mProtectOutside(),
+        mSubtractMask(),
+        mAddMask(),
         mClearMaskButton(),
         mHardnessGroup(),
         mRadiusAmountLabel(),
@@ -43,22 +45,28 @@ namespace tool {
             kButtonSpace = kButtonSize;
         }
         // type
-        mTypeGroup.reset(new SingleOutItem(3, QSize(kButtonSpace, kButtonSpace), this));
+        mTypeGroup.reset(new SingleOutItem(4, QSize(kButtonSpace, kButtonSpace), this));
         mTypeGroup->setChoice(mParam.type);
-        mTypeGroup->setToolTips(QStringList() << tr("Move vertex") << tr("Deform mesh") << tr("Erase deformations"));
+        mTypeGroup->setGapAfter(2, 8);
+        mTypeGroup->setText(ctrl::FFDParam::Type_Select, "S");
+        mTypeGroup->setToolTips(
+            QStringList() << tr("Move vertex") << tr("Deform mesh") << tr("Erase deformations")
+                          << tr("Selection tools")
+        );
         mTypeGroup->setIcons(
-            QVector<QIcon>() << mResources.icon("move") << mResources.icon("pencil") << mResources.icon("eraser")
+            QVector<QIcon>() << mResources.icon("move") << mResources.icon("pencil")
+                             << mResources.icon("eraser") << QIcon()
         );
         mTypeGroup->connect([=](int aIndex) {
             this->mParam.type = (ctrl::FFDParam::Type)aIndex;
-            this->mParam.maskTool = ctrl::FFDParam::MaskTool_None;
-            this->updateMaskToolSelection();
             this->updateTypeParam(this->mParam.type);
             this->onParamUpdated(true);
         });
 
         mMaskToolGroup.reset(new QButtonGroup(this));
         mMaskToolGroup->setExclusive(true);
+        mMaskOperationGroup.reset(new QButtonGroup(this));
+        mMaskOperationGroup->setExclusive(true);
         mFreehandLasso = new QPushButton(tr("Freehand"), this);
         mPolygonLasso = new QPushButton(tr("Polygon"), this);
         for (QPushButton* button : {mFreehandLasso, mPolygonLasso}) {
@@ -66,22 +74,39 @@ namespace tool {
             button->setFocusPolicy(Qt::NoFocus);
             mMaskToolGroup->addButton(button);
         }
-        mFreehandLasso->setToolTip(tr("Draw a freehand lasso to protect vertices inside it."));
+        mFreehandLasso->setToolTip(tr("Draw a freehand lasso to block vertices inside it."));
         mPolygonLasso->setToolTip(tr("Click to add polygon points; right-click to finish."));
         mFreehandLasso->connect(mFreehandLasso, &QPushButton::clicked, [=]() {
+            this->mParam.type = ctrl::FFDParam::Type_Select;
             this->mParam.maskTool = ctrl::FFDParam::MaskTool_Freehand;
+            this->mTypeGroup->setChoice(ctrl::FFDParam::Type_Select);
+            this->updateTypeParam(this->mParam.type);
             this->onParamUpdated(true);
         });
         mPolygonLasso->connect(mPolygonLasso, &QPushButton::clicked, [=]() {
+            this->mParam.type = ctrl::FFDParam::Type_Select;
             this->mParam.maskTool = ctrl::FFDParam::MaskTool_Polygon;
+            this->mTypeGroup->setChoice(ctrl::FFDParam::Type_Select);
+            this->updateTypeParam(this->mParam.type);
             this->onParamUpdated(true);
         });
 
-        mProtectOutside.reset(new CheckBoxItem(tr("Protect outside selection"), this));
-        mProtectOutside->setToolTip(tr("When unchecked, the lasso interior is protected."));
-        mProtectOutside->setChecked(mParam.maskInverted);
-        mProtectOutside->connect([=](bool aChecked) {
-            this->mParam.maskInverted = aChecked;
+        mSubtractMask = new QPushButton("-", this);
+        mAddMask = new QPushButton("+", this);
+        for (QPushButton* button : {mSubtractMask, mAddMask}) {
+            button->setCheckable(true);
+            button->setFocusPolicy(Qt::NoFocus);
+            mMaskOperationGroup->addButton(button);
+        }
+        mAddMask->setChecked(true);
+        mSubtractMask->setToolTip(tr("Subtract vertices inside the next lasso from the blocked mask."));
+        mAddMask->setToolTip(tr("Add vertices inside the next lasso to the blocked mask."));
+        mSubtractMask->connect(mSubtractMask, &QPushButton::clicked, [=]() {
+            this->mParam.maskOperation = ctrl::FFDParam::MaskOperation_Subtract;
+            this->onParamUpdated(false);
+        });
+        mAddMask->connect(mAddMask, &QPushButton::clicked, [=]() {
+            this->mParam.maskOperation = ctrl::FFDParam::MaskOperation_Add;
             this->onParamUpdated(false);
         });
 
@@ -92,6 +117,7 @@ namespace tool {
             ++this->mParam.maskClearRequest;
             this->onParamUpdated(false);
         });
+        updateMaskToolSelection();
 
         // hardness
         mHardnessGroup.reset(new SingleOutItem(3, QSize(kButtonSpace, kButtonSpace), this));
@@ -212,9 +238,20 @@ namespace tool {
         mFreehandLasso->setChecked(mParam.maskTool == ctrl::FFDParam::MaskTool_Freehand);
         mPolygonLasso->setChecked(mParam.maskTool == ctrl::FFDParam::MaskTool_Polygon);
         mMaskToolGroup->setExclusive(true);
+        mMaskOperationGroup->setExclusive(false);
+        mSubtractMask->setChecked(mParam.maskOperation == ctrl::FFDParam::MaskOperation_Subtract);
+        mAddMask->setChecked(mParam.maskOperation == ctrl::FFDParam::MaskOperation_Add);
+        mMaskOperationGroup->setExclusive(true);
     }
 
     void FFDPanel::updateTypeParam(ctrl::FFDParam::Type aType) {
+        const bool showMask = aType == ctrl::FFDParam::Type_Select;
+        mFreehandLasso->setVisible(showMask);
+        mPolygonLasso->setVisible(showMask);
+        mSubtractMask->setVisible(showMask);
+        mAddMask->setVisible(showMask);
+        mClearMaskButton->setVisible(showMask);
+
         const bool showPencil = (aType == ctrl::FFDParam::Type_Pencil);
         const bool showEraser = (aType == ctrl::FFDParam::Type_Eraser);
 
@@ -245,18 +282,23 @@ namespace tool {
 
         // type
         curPos.setY(mTypeGroup->updateGeometry(curPos, itemWidth) + curPos.y() + 5);
-        const int buttonGap = 5;
-        const int maskButtonWidth = (itemWidth - buttonGap) / 2;
-        mFreehandLasso->setGeometry(curPos.x(), curPos.y(), maskButtonWidth, 25);
-        mPolygonLasso->setGeometry(
-            curPos.x() + maskButtonWidth + buttonGap, curPos.y(), maskButtonWidth, 25
-        );
-        curPos.setY(curPos.y() + 30);
-        curPos.setY(mProtectOutside->updateGeometry(curPos, itemWidth) + curPos.y() + 5);
-        mClearMaskButton->setGeometry(curPos.x(), curPos.y(), itemWidth, 25);
-        curPos.setY(curPos.y() + 30);
 
-        if (mParam.type == ctrl::FFDParam::Type_Drag) {
+        if (mParam.type == ctrl::FFDParam::Type_Select) {
+            const int buttonGap = 5;
+            const int maskButtonWidth = (itemWidth - buttonGap) / 2;
+            mFreehandLasso->setGeometry(curPos.x(), curPos.y(), maskButtonWidth, 25);
+            mPolygonLasso->setGeometry(
+                curPos.x() + maskButtonWidth + buttonGap, curPos.y(), maskButtonWidth, 25
+            );
+            curPos.setY(curPos.y() + 30);
+            mSubtractMask->setGeometry(curPos.x(), curPos.y(), maskButtonWidth, 25);
+            mAddMask->setGeometry(
+                curPos.x() + maskButtonWidth + buttonGap, curPos.y(), maskButtonWidth, 25
+            );
+            curPos.setY(curPos.y() + 30);
+            mClearMaskButton->setGeometry(curPos.x(), curPos.y(), itemWidth, 25);
+            curPos.setY(curPos.y() + 30);
+        } else if (mParam.type == ctrl::FFDParam::Type_Drag) {
             curPos.setY(mSoftSelection->updateGeometry(curPos, itemWidth) + curPos.y() + 5);
             if (mParam.softSelection) {
                 curPos.setY(mSoftRadius->updateGeometry(curPos, itemWidth) + curPos.y() + 5);
