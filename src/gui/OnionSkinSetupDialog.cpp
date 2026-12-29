@@ -66,6 +66,7 @@ OnionSkinSetupDialog::OnionSkinSetupDialog(
 
     mModeBox->addItem(tr("Normal"), static_cast<int>(OnionSkinMode::Normal));
     mModeBox->addItem(tr("Fixed"), static_cast<int>(OnionSkinMode::Fixed));
+    mModeBox->addItem(tr("Extremes"), static_cast<int>(OnionSkinMode::Extremes));
     mModeBox->setCurrentIndex(mModeBox->findData(static_cast<int>(mSettings.mode)));
     connect(mModeBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this, [this](int aIndex) {
         mSettings.mode = static_cast<OnionSkinMode>(mModeBox->itemData(aIndex).toInt());

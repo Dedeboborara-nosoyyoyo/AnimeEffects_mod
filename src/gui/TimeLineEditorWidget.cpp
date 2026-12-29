@@ -396,21 +396,29 @@ void TimeLineEditorWidget::drawOnionSkinMarkers(QPainter& aPainter) const {
         return;
 
     const int currentFrame = mEditor->currentFrame().get();
+    const auto drawFixedMarker = [&aPainter, this](int aFrame, const QColor& aColor) {
+        const qreal x = mEditor->frameToPixel(aFrame);
+        const qreal y = mEditor->currentTimeCursorPos().y() - static_cast<int>(mCamera->leftTopPos().y());
+        QPolygonF diamond;
+        diamond << QPointF(x, y - 5) << QPointF(x + 5, y) << QPointF(x, y + 5) << QPointF(x - 5, y);
+        aPainter.setPen(QPen(aColor.darker(150), 1));
+        aPainter.setBrush(aColor);
+        aPainter.drawPolygon(diamond);
+    };
     if (mOnionSkinSettings.mode == OnionSkinMode::Fixed) {
-        const auto drawFixedMarker = [&aPainter, this](int aFrame, const QColor& aColor) {
-            const qreal x = mEditor->frameToPixel(aFrame);
-            const qreal y =
-                mEditor->currentTimeCursorPos().y() - static_cast<int>(mCamera->leftTopPos().y());
-            QPolygonF diamond;
-            diamond << QPointF(x, y - 5) << QPointF(x + 5, y) << QPointF(x, y + 5) << QPointF(x - 5, y);
-            aPainter.setPen(QPen(aColor.darker(150), 1));
-            aPainter.setBrush(aColor);
-            aPainter.drawPolygon(diamond);
-        };
         drawFixedMarker(
             qBound(0, mOnionSkinSettings.fixedPreviousFrame, frameCount - 1), mOnionSkinSettings.previousTint
         );
         drawFixedMarker(qBound(0, mOnionSkinSettings.fixedNextFrame, frameCount - 1), mOnionSkinSettings.nextTint);
+        return;
+    }
+    if (mOnionSkinSettings.mode == OnionSkinMode::Extremes) {
+        const ExtremeOnionFrames extremeFrames =
+            nearestExtremeOnionFrames(mProject->extremeMarkers(), currentFrame, frameCount);
+        if (extremeFrames.previous >= 0)
+            drawFixedMarker(extremeFrames.previous, mOnionSkinSettings.previousTint);
+        if (extremeFrames.next >= 0)
+            drawFixedMarker(extremeFrames.next, mOnionSkinSettings.nextTint);
         return;
     }
 

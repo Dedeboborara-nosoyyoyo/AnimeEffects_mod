@@ -2,6 +2,7 @@
 #define GUI_MAINVIEWSETTING
 
 #include <QColor>
+#include <QSet>
 
 namespace gui {
 
@@ -13,8 +14,40 @@ enum class OnionSkinBlendMode {
 
 enum class OnionSkinMode {
     Normal,
-    Fixed
+    Fixed,
+    Extremes
 };
+
+struct ExtremeOnionFrames {
+    int previous;
+    int next;
+};
+
+inline ExtremeOnionFrames nearestExtremeOnionFrames(const QSet<int>& aMarkers, int aCurrentFrame, int aFrameCount) {
+    ExtremeOnionFrames result = {-1, -1};
+    if (aFrameCount <= 1)
+        return result;
+
+    int first = aFrameCount;
+    int last = -1;
+    for (int frame : aMarkers) {
+        if (frame < 0 || frame >= aFrameCount || frame == aCurrentFrame)
+            continue;
+
+        first = qMin(first, frame);
+        last = qMax(last, frame);
+        if (frame < aCurrentFrame)
+            result.previous = qMax(result.previous, frame);
+        else
+            result.next = result.next < 0 ? frame : qMin(result.next, frame);
+    }
+
+    if (result.previous < 0)
+        result.previous = last;
+    if (result.next < 0 && first < aFrameCount)
+        result.next = first;
+    return result;
+}
 
 enum class OnionSkinScope {
     Scene,

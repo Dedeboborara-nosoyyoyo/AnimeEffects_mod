@@ -38,7 +38,7 @@ namespace time {
                 top = qMin(top, row.rect.top());
                 bottom = qMax(bottom, row.rect.bottom());
             }
-            mPainter.setPen(QPen(QColor(255, 0, 255, 180), 1));
+            mPainter.setPen(QPen(QColor(255, 0, 255, 180), 3));
             for (int frame : aExtremeMarkers) {
                 if (frame >= mRange.min() && frame <= mRange.max()) {
                     const int x = mMargin + mScale->pixelWidth(frame);

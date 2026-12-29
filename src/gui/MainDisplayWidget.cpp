@@ -864,6 +864,15 @@ void MainDisplayWidget::paintGL() {
             if (nextFrame != currentFrame) {
                 renderOnionFrame(nextFrame, settings.nextTint, 1);
             }
+        } else if (settings.mode == OnionSkinMode::Extremes) {
+            const ExtremeOnionFrames extremeFrames =
+                nearestExtremeOnionFrames(mProject->extremeMarkers(), currentFrame, frameCount);
+            if (extremeFrames.previous >= 0) {
+                renderOnionFrame(extremeFrames.previous, settings.previousTint, 1);
+            }
+            if (extremeFrames.next >= 0) {
+                renderOnionFrame(extremeFrames.next, settings.nextTint, 1);
+            }
         } else {
             for (int distance = qMax(previousCount, nextCount); distance > 0; --distance) {
                 const int previousFrame = (currentFrame - distance + frameCount) % frameCount;
