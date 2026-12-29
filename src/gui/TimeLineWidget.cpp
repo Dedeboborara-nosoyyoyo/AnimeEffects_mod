@@ -132,6 +132,61 @@ void TimeLineWidget::setOnionSkinSettings(const OnionSkinSettings& aSettings) {
     mInner->setOnionSkinSettings(aSettings);
 }
 
+void TimeLineWidget::toggleExtremeMarker() {
+    if (!mProject)
+        return;
+
+    auto& markers = mProject->extremeMarkers();
+    const int frame = currentFrame().get();
+    if (markers.contains(frame)) {
+        markers.remove(frame);
+    } else {
+        markers.insert(frame);
+    }
+    mInner->update();
+}
+
+void TimeLineWidget::clearExtremeMarkers() {
+    if (!mProject)
+        return;
+
+    mProject->extremeMarkers().clear();
+    mInner->update();
+}
+
+void TimeLineWidget::navigateToPreviousExtreme() { navigateToExtreme(false); }
+
+void TimeLineWidget::navigateToNextExtreme() { navigateToExtreme(true); }
+
+void TimeLineWidget::navigateToExtreme(bool aNext) {
+    if (!mProject || mProject->extremeMarkers().isEmpty())
+        return;
+
+    const int current = currentFrame().get();
+    const int max = qMax(0, maxFrame());
+    int wrappedFrame = aNext ? max + 1 : -1;
+    int targetFrame = wrappedFrame;
+    for (int frame : mProject->extremeMarkers()) {
+        if (frame < 0 || frame > max)
+            continue;
+        if (aNext) {
+            wrappedFrame = qMin(wrappedFrame, frame);
+            if (frame > current)
+                targetFrame = qMin(targetFrame, frame);
+        } else {
+            wrappedFrame = qMax(wrappedFrame, frame);
+            if (frame < current)
+                targetFrame = qMax(targetFrame, frame);
+        }
+    }
+
+    if (wrappedFrame < 0 || wrappedFrame > max)
+        return;
+    if (aNext ? targetFrame > max : targetFrame < 0)
+        targetFrame = wrappedFrame;
+    setFrame(core::Frame(targetFrame));
+}
+
 void TimeLineWidget::jumpToStart() {
     const int frame = mBoundarySettings.navigationMode == TimeLineNavigationMode::Boundaries ? navigationStartFrame() : 0;
     setFrame(core::Frame(frame));

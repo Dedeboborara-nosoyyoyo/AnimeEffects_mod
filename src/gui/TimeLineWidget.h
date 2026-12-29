@@ -37,6 +37,10 @@ public:
     void updateQuickFlip(int aPixelOffset);
     void endQuickFlip();
     void setOnionSkinSettings(const OnionSkinSettings& aSettings);
+    void toggleExtremeMarker();
+    void clearExtremeMarkers();
+    void navigateToPreviousExtreme();
+    void navigateToNextExtreme();
     void jumpToStart();
     void jumpToEnd();
     core::Frame currentFrame() const;
@@ -79,6 +83,7 @@ private:
     void updateCursor(const core::AbstractCursor& aCursor);
     void zoomAt(int aDelta, int aCursorX);
     void onPlayBackUpdated();
+    void navigateToExtreme(bool aNext);
     void onThemeUpdated(theme::Theme&);
     void onScrollBarSizeChanged();
     int navigationStartFrame() const;

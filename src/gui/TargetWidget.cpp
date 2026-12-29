@@ -20,6 +20,8 @@ TargetWidget::TargetWidget(ViaPoint& aViaPoint, GUIResources& aResources, QWidge
     mTimeLine->onTimeFormatChanged.connect(mInfoLabel, &TimeLineInfoWidget::onUpdate);
     mPlayBack->onZoomValueChanged.connect(mTimeLine, &TimeLineWidget::setZoomValue);
     mTimeLine->onZoomChanged.connect(mPlayBack, &PlayBackWidget::setZoomValue);
+    mPlayBack->onExtremeToggleRequested.connect([this]() { mTimeLine->toggleExtremeMarker(); });
+    mPlayBack->onClearExtremesRequested.connect([this]() { mTimeLine->clearExtremeMarkers(); });
     mPlayBack->setZoomValue(mTimeLine->zoomValue());
 
     mHorizontalSplitter->addWidget(mObjTree);

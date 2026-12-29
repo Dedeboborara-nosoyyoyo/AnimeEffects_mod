@@ -8,7 +8,10 @@ namespace time {
     Renderer::Renderer(QPainter& aPainter, const CameraInfo& aCamera, const theme::TimeLine& aTheme):
         mPainter(aPainter), mCamera(aCamera), mTheme(aTheme), mMargin(), mRange(), mScale() {}
 
-    void Renderer::renderLines(const QVector<TimeLineRow>& aRows, const QRect& aCameraRect, const QRect& aCullRect) {
+    void Renderer::renderLines(
+        const QVector<TimeLineRow>& aRows, const QRect& aCameraRect, const QRect& aCullRect,
+        const QSet<int>& aExtremeMarkers
+    ) {
         // draw each line
         mPainter.setRenderHint(QPainter::Antialiasing);
 
@@ -21,16 +24,35 @@ namespace time {
         const int textLeft = aCameraRect.center().x() - textWidth / 2;
 
         for (const TimeLineRow& row : aRows) {
+            if (!aCullRect.intersects(row.rect))
+                continue;
+            mPainter.setPen(QPen(kBrushEdge, 1));
+            mPainter.setBrush(row.selecting ? kBrushBodySelect : kBrushBody);
+            mPainter.drawRect(row.rect);
+        }
+
+        if (!aRows.isEmpty() && !aExtremeMarkers.isEmpty()) {
+            int top = aRows.front().rect.top();
+            int bottom = aRows.front().rect.bottom();
+            for (const TimeLineRow& row : aRows) {
+                top = qMin(top, row.rect.top());
+                bottom = qMax(bottom, row.rect.bottom());
+            }
+            mPainter.setPen(QPen(QColor(255, 0, 255, 180), 1));
+            for (int frame : aExtremeMarkers) {
+                if (frame >= mRange.min() && frame <= mRange.max()) {
+                    const int x = mMargin + mScale->pixelWidth(frame);
+                    mPainter.drawLine(x, top, x, bottom);
+                }
+            }
+        }
+
+        for (const TimeLineRow& row : aRows) {
             const QRect rect = row.rect;
             const QPoint cpos(mMargin, rect.bottom());
 
             if (!aCullRect.intersects(rect))
                 continue;
-
-            // draw line
-            mPainter.setPen(QPen(kBrushEdge, 1));
-            mPainter.setBrush(row.selecting ? kBrushBodySelect : kBrushBody);
-            mPainter.drawRect(rect);
 
             if (!row.node || !row.node->timeLine())
                 continue;

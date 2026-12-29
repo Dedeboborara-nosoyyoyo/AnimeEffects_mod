@@ -3,6 +3,7 @@
 
 #include <QSize>
 #include <QString>
+#include <QSet>
 #include <QScopedPointer>
 #include <functional>
 #include "util/LifeLink.h"
@@ -61,6 +62,8 @@ public:
 
     Attribute& attribute() { return mAttribute; }
     const Attribute& attribute() const { return mAttribute; }
+    QSet<int>& extremeMarkers() { return mExtremeMarkers; }
+    const QSet<int>& extremeMarkers() const { return mExtremeMarkers; }
 
     Animator& animator() { return mAnimator; }
     const Animator& animator() const { return mAnimator; }
@@ -91,6 +94,7 @@ private:
     util::LifeLink mLifeLink;
     QString mFileName;
     Attribute mAttribute;
+    QSet<int> mExtremeMarkers;
 
     QScopedPointer<thr::Paralleler> mParalleler;
     ResourceHolder mResourceHolder;

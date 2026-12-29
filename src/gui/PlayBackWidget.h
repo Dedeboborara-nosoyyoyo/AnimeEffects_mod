@@ -3,6 +3,7 @@
 
 #include <vector>
 #include <functional>
+#include <QColor>
 #include <QWidget>
 #include <QPushButton>
 #include <QSpinBox>
@@ -40,6 +41,8 @@ public:
     util::Signaler<void(bool)> onOnionSkinToggled;
     util::Signaler<void()> onOnionSkinSetupRequested;
     util::Signaler<void(int)> onZoomValueChanged;
+    util::Signaler<void()> onExtremeToggleRequested;
+    util::Signaler<void()> onClearExtremesRequested;
 
 private:
     QPushButton*
@@ -49,7 +52,10 @@ private:
     QSpinBox* mZoomSpinBox;
     QPushButton* mOnionSkinButton;
     QPushButton* mOnionSkinSetupButton;
+    QPushButton* mExtremeButton;
+    QPushButton* mClearExtremesButton;
     PushDelegate mPushDelegate;
+    QPushButton* createColorButton(const QString& aName, const QString& aToolTip, const QColor& aColor, int aColumn);
     void onThemeUpdated(theme::Theme&);
 };
 

@@ -351,7 +351,10 @@ void TimeLineEditorWidget::paintEvent(QPaintEvent* aEvent) {
     QPainter painter;
     painter.begin(this);
     if (mCamera) {
-        mEditor->render(painter, *mCamera, mTimelineTheme, aEvent->rect());
+        const QSet<int> emptyMarkers;
+        mEditor->render(
+            painter, *mCamera, mTimelineTheme, aEvent->rect(), mProject ? mProject->extremeMarkers() : emptyMarkers
+        );
         drawTimeLineBoundaries(painter);
         drawOnionSkinMarkers(painter);
     }

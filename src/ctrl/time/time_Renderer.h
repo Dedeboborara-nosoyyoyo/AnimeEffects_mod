@@ -2,6 +2,7 @@
 #define CTRL_TIME_RENDERER_H
 
 #include <QVector>
+#include <QSet>
 #include <QPainter>
 #include <QSettings>
 #include "util/Range.h"
@@ -23,7 +24,10 @@ namespace time {
         void setRange(const util::Range& aRange) { mRange = aRange; }
         void setTimeScale(const Scaler& aScale) { mScale = &aScale; }
 
-        void renderLines(const QVector<TimeLineRow>& aRows, const QRect& aCameraRect, const QRect& aCullRect);
+        void renderLines(
+            const QVector<TimeLineRow>& aRows, const QRect& aCameraRect, const QRect& aCullRect,
+            const QSet<int>& aExtremeMarkers
+        );
         void renderHeader(int aHeight, int aFps);
         void renderHandle(const QPoint& aPoint, int aRange);
         void renderSelectionRange(const QRect& aRect);

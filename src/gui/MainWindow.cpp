@@ -1,5 +1,7 @@
 #include <QApplication>
 #include <QDockWidget>
+#include <QKeySequence>
+#include <QShortcut>
 #include "GeneralSettingDialog.h"
 #include "util/IProgressReporter.h"
 #include "gl/Global.h"
@@ -268,6 +270,16 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
 
         mTarget->playBackWidget().onOnionSkinToggled.connect(this, &MainWindow::onOnionSkinToggled);
         mTarget->playBackWidget().onOnionSkinSetupRequested.connect(this, &MainWindow::onOnionSkinSetupRequested);
+        auto* previousExtremeShortcut = new QShortcut(QKeySequence("Alt+F11"), this);
+        previousExtremeShortcut->setContext(Qt::ApplicationShortcut);
+        connect(previousExtremeShortcut, &QShortcut::activated, this, [this]() {
+            mTarget->timeLineWidget().navigateToPreviousExtreme();
+        });
+        auto* nextExtremeShortcut = new QShortcut(QKeySequence("Alt+F12"), this);
+        nextExtremeShortcut->setContext(Qt::ApplicationShortcut);
+        connect(nextExtremeShortcut, &QShortcut::activated, this, [this]() {
+            mTarget->timeLineWidget().navigateToNextExtreme();
+        });
         ToolWidget& tool = *mTool;
         ObjectTreeWidget& objTree = mTarget->objectTreeWidget();
         TimeLineWidget& timeLine = mTarget->timeLineWidget();

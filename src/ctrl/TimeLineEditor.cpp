@@ -762,7 +762,8 @@ QSize TimeLineEditor::modelSpaceSize() const {
 QPoint TimeLineEditor::currentTimeCursorPos() const { return mTimeCurrent.handlePos(); }
 
 void TimeLineEditor::render(
-    QPainter& aPainter, const CameraInfo& aCamera, theme::TimeLine& aTheme, const QRect& aCullRect
+    QPainter& aPainter, const CameraInfo& aCamera, theme::TimeLine& aTheme, const QRect& aCullRect,
+    const QSet<int>& aExtremeMarkers
 ) {
     if (aCamera.screenWidth() < 2 * kTimeLineMargin)
         return;
@@ -779,7 +780,7 @@ void TimeLineEditor::render(
     renderer.setRange(util::Range(bgn, end));
     renderer.setTimeScale(mTimeScale);
 
-    renderer.renderLines(mRows, camRect, cullRect);
+    renderer.renderLines(mRows, camRect, cullRect, aExtremeMarkers);
     renderer.renderHeader(kTimeRulerHeight, kTimeLineFpsA);
     // renderer.renderHandle(mTimeCurrent.handlePos(), mTimeCurrent.handleRange());
 
