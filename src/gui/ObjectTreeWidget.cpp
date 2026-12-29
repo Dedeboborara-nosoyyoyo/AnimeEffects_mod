@@ -281,6 +281,7 @@ ObjectTreeWidget::ObjectTreeWidget(ViaPoint& aViaPoint, GUIResources& aResources
     mDragIndex(),
     mDropIndicatorPos(),
     mActionItem(),
+    mRenaming(false),
     mSlimAction(),
     mRenameAction(),
     mObjectAction(),
@@ -719,6 +720,7 @@ void ObjectTreeWidget::endRenameEditor() {
         }
     };
 
+    mRenaming = false;
     if (mActionItem) {
         this->closePersistentEditor(mActionItem, kItemColumn);
 
@@ -796,7 +798,9 @@ void ObjectTreeWidget::onItemChanged(QTreeWidgetItem* aItem, int aColumn) {
 }
 
 void ObjectTreeWidget::onItemClicked(QTreeWidgetItem* aItem, int aColumn) {
-    endRenameEditor();
+    if (!mRenaming || mActionItem != aItem) {
+        endRenameEditor();
+    }
 
     obj::Item* objItem = obj::Item::cast(aItem);
     if (aColumn == kItemColumn && objItem && !objItem->isTopNode()) {
@@ -816,6 +820,7 @@ void ObjectTreeWidget::onItemDoubleClicked(QTreeWidgetItem* aItem, int aColumn) 
     mActionItem = aItem;
     openPersistentEditor(aItem, kItemColumn);
     editItem(aItem, kItemColumn);
+    mRenaming = true;
 }
 
 void ObjectTreeWidget::onItemCollapsed(QTreeWidgetItem* aItem) {
@@ -1102,6 +1107,7 @@ void ObjectTreeWidget::onRenameActionTriggered(bool) {
         if (item && !item->isTopNode()) {
             this->openPersistentEditor(mActionItem, kItemColumn);
             this->editItem(mActionItem, kItemColumn);
+            mRenaming = true;
         }
     }
 }

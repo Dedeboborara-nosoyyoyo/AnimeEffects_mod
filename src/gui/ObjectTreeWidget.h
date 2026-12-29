@@ -118,6 +118,7 @@ private:
     QAbstractItemView::DropIndicatorPosition mDropIndicatorPos;
 
     QTreeWidgetItem* mActionItem;
+    bool mRenaming;
     QAction* mSlimAction;
     QAction* mRenameAction;
     QAction* mPasteAction;
