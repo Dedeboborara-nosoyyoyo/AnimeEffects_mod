@@ -300,8 +300,14 @@ bool TimeLineEditor::pasteJsonKeys(
 
     QList<TimeKey*> keys;
     for (const QJsonObject& keyObject : aKeys) {
+        const TimeKeyType keyType = TimeLine::getTimeKeyType(keyObject["Type"].toString());
+        if (aNode.type() == ObjectType_Folder &&
+            (keyType == TimeKeyType_Mesh || keyType == TimeKeyType_FFD)) {
+            qDeleteAll(keys);
+            return false;
+        }
         TimeKey* key = nullptr;
-        if (TimeLine::getTimeKeyType(keyObject["Type"].toString()) == TimeKeyType_FFD) {
+        if (keyType == TimeKeyType_FFD) {
             const QJsonObject ffd = keyObject["FFD"].toObject();
             const int vertexCount = ffd["VertexCount"].toInt(-1);
             if (vertexCount <= 0 || ffd["Positions"].toArray().size() != vertexCount ||

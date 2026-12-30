@@ -932,6 +932,11 @@ void TimeLineEditorWidget::onSelectivePasteTriggered() {
         QMessageBox::warning(this, tr("Selective Paste Key"), tr("The clipboard does not contain timeline keys."));
         return;
     }
+    core::ObjectNode* targetNode = mEditor->nodeAtPosition(mPastePos);
+    if (!targetNode || !targetNode->timeLine()) {
+        QMessageBox::warning(this, tr("Selective Paste Key"), tr("Select a destination layer in the timeline."));
+        return;
+    }
 
     const QHash<QString, QString> supportedTypes{
         {"Bone", tr("Bones")},
@@ -949,13 +954,39 @@ void TimeLineEditorWidget::onSelectivePasteTriggered() {
         const QJsonObject key = value.toObject();
         copiedFrame = std::min(copiedFrame, key.value("Frame").toInt(copiedFrame));
         const QString type = key.value("Type").toString();
-        if (supportedTypes.contains(type)) {
+        if (supportedTypes.contains(type) &&
+            !(targetNode->type() == core::ObjectType_Folder && (type == "Mesh" || type == "FFD"))) {
             keysByType[type].append(key);
         }
     }
     if (keysByType.isEmpty()) {
         QMessageBox::warning(
             this, tr("Selective Paste Key"), tr("The clipboard contains no supported Bones, Pose, Mesh or FFD keys.")
+        );
+        return;
+    }
+
+    const int frame = mEditor->pixelToFrame(mPastePos.x());
+    QList<QString> incompatibleTypes;
+    for (auto it = keysByType.begin(); it != keysByType.end(); ++it) {
+        const core::TimeKeyType keyType = core::TimeLine::getTimeKeyType(it.key());
+        QSet<int> frames;
+        for (const QJsonObject& key : it.value()) {
+            const int newFrame = key.value("Frame").toInt() + frame - copiedFrame;
+            if (newFrame < 0 || mEditor->maxFrame() < newFrame ||
+                targetNode->timeLine()->hasTimeKey(keyType, newFrame) || frames.contains(newFrame)) {
+                incompatibleTypes.append(it.key());
+                break;
+            }
+            frames.insert(newFrame);
+        }
+    }
+    for (const QString& type : incompatibleTypes) {
+        keysByType.remove(type);
+    }
+    if (keysByType.isEmpty()) {
+        QMessageBox::warning(
+            this, tr("Selective Paste Key"), tr("No copied key types fit the selected layer and frame.")
         );
         return;
     }
@@ -1004,12 +1035,6 @@ void TimeLineEditorWidget::onSelectivePasteTriggered() {
             selectedKeys.append(keysByType.value(type));
         }
     }
-    core::ObjectNode* targetNode = mEditor->nodeAtPosition(mPastePos);
-    if (!targetNode || !targetNode->timeLine()) {
-        QMessageBox::warning(this, tr("Selective Paste Key"), tr("Select a destination layer in the timeline."));
-        return;
-    }
-    const int frame = mEditor->pixelToFrame(mPastePos.x());
     if (!mEditor->pasteJsonKeys(selectedKeys, *targetNode, frame, copiedFrame)) {
         QMessageBox::warning(
             this, tr("Selective Paste Key"),
