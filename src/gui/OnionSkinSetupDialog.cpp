@@ -3,17 +3,19 @@
 #include <QColorDialog>
 #include <QComboBox>
 #include <QFrame>
-#include <QFormLayout>
+#include <QGridLayout>
+#include <QLabel>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QSpinBox>
+#include <QWidget>
 
 namespace gui {
 
 OnionSkinSetupDialog::OnionSkinSetupDialog(
     OnionSkinSettings& aSettings, const std::function<void()>& aOnChanged, QWidget* aParent
 ):
-    QDialog(aParent, Qt::WindowTitleHint | Qt::WindowSystemMenuHint | Qt::WindowCloseButtonHint),
+    QDockWidget(aParent),
     mSettings(aSettings),
     mOnChanged(aOnChanged),
     mPreviousTintButton(new QPushButton(this)),
@@ -23,10 +25,13 @@ OnionSkinSetupDialog::OnionSkinSetupDialog(
     mModeBox(new QComboBox(this)),
     mScopeBox(new QComboBox(this)),
     mOrderBox(new QComboBox(this)) {
-    setWindowTitle(tr("Onioskin Setup"));
-    setModal(false);
+    setWindowTitle(tr("Onionskin Setup"));
+    setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable |
+                QDockWidget::DockWidgetClosable);
+    setAllowedAreas(Qt::AllDockWidgetAreas);
 
-    auto layout = new QFormLayout(this);
+    auto content = new QWidget(this);
+    auto layout = new QGridLayout(content);
     mPreviousTintButton->setFixedSize(48, 24);
     mNextTintButton->setFixedSize(48, 24);
     updateTintButton(mPreviousTintButton, mSettings.previousTint);
@@ -34,8 +39,6 @@ OnionSkinSetupDialog::OnionSkinSetupDialog(
 
     connect(mPreviousTintButton, &QPushButton::clicked, this, [this]() { chooseTint(true); });
     connect(mNextTintButton, &QPushButton::clicked, this, [this]() { chooseTint(false); });
-    layout->addRow(tr("Previous"), mPreviousTintButton);
-    layout->addRow(tr("Next"), mNextTintButton);
 
     mOpacityBox->setRange(0, 100);
     mOpacityBox->setSuffix("%");
@@ -44,7 +47,10 @@ OnionSkinSetupDialog::OnionSkinSetupDialog(
         mSettings.initialOpacity = aValue / 100.0f;
         mOnChanged();
     });
-    layout->addRow(tr("Opacity"), mOpacityBox);
+    layout->addWidget(new QLabel(tr("Prev"), content), 0, 0);
+    layout->addWidget(mPreviousTintButton, 0, 1);
+    layout->addWidget(new QLabel(tr("Opacity"), content), 0, 2);
+    layout->addWidget(mOpacityBox, 0, 3);
 
     mBlendModeBox->addItem(tr("Normal"), static_cast<int>(OnionSkinBlendMode::Normal));
     mBlendModeBox->addItem(tr("Multiply"), static_cast<int>(OnionSkinBlendMode::Multiply));
@@ -57,12 +63,15 @@ OnionSkinSetupDialog::OnionSkinSetupDialog(
             mOnChanged();
         }
     );
-    layout->addRow(tr("Effect"), mBlendModeBox);
+    layout->addWidget(new QLabel(tr("Next"), content), 1, 0);
+    layout->addWidget(mNextTintButton, 1, 1);
+    layout->addWidget(new QLabel(tr("Effect"), content), 1, 2);
+    layout->addWidget(mBlendModeBox, 1, 3);
 
     auto separator = new QFrame(this);
     separator->setFrameShape(QFrame::HLine);
     separator->setFrameShadow(QFrame::Sunken);
-    layout->addRow(separator);
+    layout->addWidget(separator, 2, 0, 1, 4);
 
     mModeBox->addItem(tr("Normal"), static_cast<int>(OnionSkinMode::Normal));
     mModeBox->addItem(tr("Fixed"), static_cast<int>(OnionSkinMode::Fixed));
@@ -72,12 +81,11 @@ OnionSkinSetupDialog::OnionSkinSetupDialog(
         mSettings.mode = static_cast<OnionSkinMode>(mModeBox->itemData(aIndex).toInt());
         mOnChanged();
     });
-    layout->addRow(tr("Mode"), mModeBox);
+    layout->addWidget(new QLabel(tr("Mode"), content), 3, 0);
+    layout->addWidget(mModeBox, 3, 1, 1, 3);
 
-    mScopeBox->addItem(tr("Entire scene"), static_cast<int>(OnionSkinScope::Scene));
-    mScopeBox->addItem(
-        tr("Current layer and descendants"), static_cast<int>(OnionSkinScope::CurrentLayerAndDescendants)
-    );
+    mScopeBox->addItem(tr("Scene"), static_cast<int>(OnionSkinScope::Scene));
+    mScopeBox->addItem(tr("Current"), static_cast<int>(OnionSkinScope::CurrentLayerAndDescendants));
     mScopeBox->setCurrentIndex(mScopeBox->findData(static_cast<int>(mSettings.scope)));
     connect(
         mScopeBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this,
@@ -86,10 +94,11 @@ OnionSkinSetupDialog::OnionSkinSetupDialog(
             mOnChanged();
         }
     );
-    layout->addRow(tr("Layers"), mScopeBox);
+    layout->addWidget(new QLabel(tr("Layers"), content), 4, 0);
+    layout->addWidget(mScopeBox, 4, 1, 1, 3);
 
-    mOrderBox->addItem(tr("In front of current frame"), static_cast<int>(OnionSkinOrder::InFront));
-    mOrderBox->addItem(tr("Behind current frame"), static_cast<int>(OnionSkinOrder::BehindCurrentFrame));
+    mOrderBox->addItem(tr("Front"), static_cast<int>(OnionSkinOrder::InFront));
+    mOrderBox->addItem(tr("Behind"), static_cast<int>(OnionSkinOrder::BehindCurrentFrame));
     mOrderBox->setCurrentIndex(mOrderBox->findData(static_cast<int>(mSettings.order)));
     connect(
         mOrderBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this,
@@ -98,10 +107,11 @@ OnionSkinSetupDialog::OnionSkinSetupDialog(
             mOnChanged();
         }
     );
-    layout->addRow(tr("Render order"), mOrderBox);
+    layout->addWidget(new QLabel(tr("Order"), content), 5, 0);
+    layout->addWidget(mOrderBox, 5, 1, 1, 3);
 
-    adjustSize();
-    setFixedSize(size());
+    setWidget(content);
+    resize(sizeHint());
 }
 
 void OnionSkinSetupDialog::setMode(OnionSkinMode aMode) {

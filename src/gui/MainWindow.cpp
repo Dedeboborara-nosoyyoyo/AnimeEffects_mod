@@ -230,8 +230,6 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
         dockWidget->setWidget(mTool);
         new DockInteractionLock(*dockWidget);
     }
-    mDefaultDockState = saveState();
-
     // create resource dialog
     {
         mResourceDialog = new ResourceDialog(mViaPoint, false, this);
@@ -256,7 +254,10 @@ MainWindow::MainWindow(ctrl::System& aSystem, GUIResources& aResources, LocalePa
             },
             this
         ));
+        mOnionSkinSetupDialog->setObjectName(QStringLiteral("OnionSkinSetupDock"));
+        addDockWidget(Qt::RightDockWidgetArea, mOnionSkinSetupDialog.data());
     }
+    mDefaultDockState = saveState();
 
     // create driver holder
     { mDriverHolder.reset(new DriverHolder(mViaPoint)); }

@@ -2,7 +2,7 @@
 #define GUI_ONIONSKINSETUPDIALOG_H
 
 #include <functional>
-#include <QDialog>
+#include <QDockWidget>
 #include "gui/MainViewSetting.h"
 
 class QComboBox;
@@ -11,7 +11,7 @@ class QSpinBox;
 
 namespace gui {
 
-class OnionSkinSetupDialog: public QDialog {
+class OnionSkinSetupDialog: public QDockWidget {
 public:
     OnionSkinSetupDialog(OnionSkinSettings& aSettings, const std::function<void()>& aOnChanged, QWidget* aParent);
     void setMode(OnionSkinMode aMode);
