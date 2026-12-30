@@ -4,6 +4,7 @@
 #include <QRect>
 #include <QSet>
 #include <QVector>
+#include <QJsonObject>
 #include <QScopedPointer>
 #include "gui/obj/obj_Item.h"
 #include "util/Range.h"
@@ -58,8 +59,12 @@ public:
     QPoint currentTimeCursorPos() const;
     bool checkContactWithKeyFocus(core::TimeLineEvent& aEvent, const QPoint& aPos);
     bool retrieveFocusTargets(core::TimeLineEvent& aEvent);
+    core::ObjectNode* nodeAtPosition(const QPoint& aPos) const;
     QString pasteCbKeys(gui::obj::Item* objItem, util::LifeLink::Pointee<core::Project> project, bool isFolder);
     QList<core::TimeKey*> getTypesFromCb(util::LifeLink::Pointee<core::Project> project);
+    bool pasteJsonKeys(
+        const QList<QJsonObject>& aKeys, core::ObjectNode& aNode, int aFrame, int aCopiedFrame
+    );
     bool pasteCopiedKeys(core::TimeLineEvent& aEvent, const QPoint& aWorldPos);
     void deleteCheckedKeys(core::TimeLineEvent& aEvent);
     util::LinkPointer<core::Project> mProject;

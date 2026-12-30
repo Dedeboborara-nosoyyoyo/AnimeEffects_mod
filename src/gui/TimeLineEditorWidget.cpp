@@ -11,8 +11,17 @@
 #include <QJsonObject>
 #include <QClipboard>
 #include <QMimeData>
+#include <QCheckBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QHash>
+#include <QSet>
+#include <QStringList>
+#include <QVBoxLayout>
 #include <QPainter>
 #include <QPolygonF>
+#include <algorithm>
+#include <limits>
 
 namespace gui {
 //-------------------------------------------------------------------------------------------------
@@ -647,6 +656,30 @@ void TimeLineEditorWidget::onContextMenuRequested(const QPoint& aPos) {
     if (mEditor->checkContactWithKeyFocus(mTargets, aPos)) {
         menu.addAction(mCopyKey);
         menu.addAction(mCopyToClipboard);
+        {
+            QMenu* selectiveCopy = menu.addMenu(tr("Selective Copy Key"));
+            const QVector<QPair<core::TimeKeyType, QString>> copyTypes{
+                {core::TimeKeyType_Bone, tr("Copy Bones")},
+                {core::TimeKeyType_Pose, tr("Copy Pose")},
+                {core::TimeKeyType_Mesh, tr("Copy Mesh")},
+                {core::TimeKeyType_FFD, tr("Copy FFD")},
+            };
+            for (const auto& copyType : copyTypes) {
+                const bool available = std::any_of(
+                    mTargets.targets().cbegin(), mTargets.targets().cend(),
+                    [&copyType](const core::TimeLineEvent::Target& target) {
+                        return target.pos.type() == copyType.first;
+                    }
+                );
+                if (available) {
+                    QAction* action = selectiveCopy->addAction(copyType.second);
+                    const core::TimeKeyType type = copyType.first;
+                    connect(action, &QAction::triggered, this,
+                        [this, type]() { onSelectiveCopyTriggered(type); });
+                }
+            }
+            selectiveCopy->setEnabled(!selectiveCopy->isEmpty());
+        }
         menu.addSeparator();
         menu.addMenu(mSelectEasing);
         menu.addMenu(mSelectRange);
@@ -656,6 +689,15 @@ void TimeLineEditorWidget::onContextMenuRequested(const QPoint& aPos) {
         mPastePos = aPos;
         mPasteKey->setEnabled(mCopyTargets.hasAnyTargets());
         menu.addAction(mPasteKey);
+        QAction* selectivePaste = menu.addAction(tr("Selective Paste Key"));
+        const QJsonDocument clipboardJson =
+            QJsonDocument::fromJson(QGuiApplication::clipboard()->text().toUtf8());
+        const QJsonObject clipboardObject = clipboardJson.object();
+        selectivePaste->setEnabled(
+            clipboardJson.isObject() && clipboardObject.value("Keys").isArray() &&
+            !clipboardObject.value("Keys").toArray().isEmpty()
+        );
+        connect(selectivePaste, &QAction::triggered, this, &TimeLineEditorWidget::onSelectivePasteTriggered);
     }
     menu.exec(this->mapToGlobal(aPos));
     this->update();
@@ -777,6 +819,11 @@ QJsonObject getKeyTypeSerialized(int keyType, core::TimeKey* timeKey, core::Obje
         QJsonObject ffd;
         addStandardToObj(&ffd, data, keyType, timeKey);
         ffd["FFD"] = ((const core::FFDKey*)timeKey)->serializeToJson();
+        const auto* parentMesh = dynamic_cast<const core::MeshKey*>(timeKey->parent());
+        if (parentMesh) {
+            ffd["SourceMesh"] = parentMesh->data().serializeToJson();
+            ffd["SourceMeshFrame"] = parentMesh->frame();
+        }
         // ⚠ IF THE IMAGE'S GRIDMESH DOESN'T MATCH THE TARGET'S THE DEFORMATION WON'T OCCUR ⚠ //
         /* We need the cell size to keep consistency with the vertex data, as the same image will
         always generate the same mesh for any given cell size, we also need to check if there is an
@@ -860,6 +907,117 @@ void TimeLineEditorWidget::onCopyCBTriggered(bool) {
     // qDebug() << QJsonDocument(targets).toJson(QJsonDocument::Indented).toStdString().c_str();
     QClipboard* cb = QGuiApplication::clipboard();
     cb->setText(QJsonDocument(targets).toJson(QJsonDocument::Indented).toStdString().c_str());
+}
+
+void TimeLineEditorWidget::onSelectiveCopyTriggered(core::TimeKeyType aType) {
+    core::TimeLineEvent selected;
+    for (const auto& target : mTargets.targets()) {
+        if (target.pos.type() == aType && target.node) {
+            selected.pushTarget(*target.node, target.pos, target.subIndex);
+        }
+    }
+    if (selected.targets().isEmpty()) {
+        QMessageBox::warning(this, tr("Selective Copy Key"), tr("No matching key is selected."));
+        return;
+    }
+    mCopyTargets = selected;
+    onCopyCBTriggered(true);
+}
+
+void TimeLineEditorWidget::onSelectivePasteTriggered() {
+    const QJsonDocument clipboardJson =
+        QJsonDocument::fromJson(QGuiApplication::clipboard()->text().toUtf8());
+    const QJsonObject clipboardObject = clipboardJson.object();
+    if (!clipboardJson.isObject() || !clipboardObject.value("Keys").isArray()) {
+        QMessageBox::warning(this, tr("Selective Paste Key"), tr("The clipboard does not contain timeline keys."));
+        return;
+    }
+
+    const QHash<QString, QString> supportedTypes{
+        {"Bone", tr("Bones")},
+        {"Pose", tr("Pose")},
+        {"Mesh", tr("Mesh")},
+        {"FFD", tr("FFD")},
+    };
+    QHash<QString, QList<QJsonObject>> keysByType;
+    const QJsonArray keys = clipboardObject.value("Keys").toArray();
+    int copiedFrame = std::numeric_limits<int>::max();
+    for (const QJsonValue& value : keys) {
+        if (!value.isObject()) {
+            continue;
+        }
+        const QJsonObject key = value.toObject();
+        copiedFrame = std::min(copiedFrame, key.value("Frame").toInt(copiedFrame));
+        const QString type = key.value("Type").toString();
+        if (supportedTypes.contains(type)) {
+            keysByType[type].append(key);
+        }
+    }
+    if (keysByType.isEmpty()) {
+        QMessageBox::warning(
+            this, tr("Selective Paste Key"), tr("The clipboard contains no supported Bones, Pose, Mesh or FFD keys.")
+        );
+        return;
+    }
+
+    QStringList typeNames = keysByType.keys();
+    std::sort(typeNames.begin(), typeNames.end());
+    QSet<QString> selectedTypes;
+    for (const QString& type : typeNames) {
+        selectedTypes.insert(type);
+    }
+    if (typeNames.size() > 1) {
+        QDialog dialog(this);
+        dialog.setWindowTitle(tr("Selective Paste Key"));
+        auto* layout = new QVBoxLayout(&dialog);
+        QHash<QString, QCheckBox*> checkboxes;
+        for (const QString& type : typeNames) {
+            auto* checkbox = new QCheckBox(
+                QString("%1 (%2)").arg(supportedTypes.value(type)).arg(keysByType.value(type).size()), &dialog
+            );
+            checkbox->setChecked(true);
+            checkboxes.insert(type, checkbox);
+            layout->addWidget(checkbox);
+        }
+        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+        connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+        connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+        layout->addWidget(buttons);
+        if (dialog.exec() != QDialog::Accepted) {
+            return;
+        }
+        selectedTypes.clear();
+        for (const QString& type : typeNames) {
+            if (checkboxes.value(type)->isChecked()) {
+                selectedTypes.insert(type);
+            }
+        }
+        if (selectedTypes.isEmpty()) {
+            QMessageBox::warning(this, tr("Selective Paste Key"), tr("Select at least one key type to paste."));
+            return;
+        }
+    }
+
+    QList<QJsonObject> selectedKeys;
+    for (const QString& type : typeNames) {
+        if (selectedTypes.contains(type)) {
+            selectedKeys.append(keysByType.value(type));
+        }
+    }
+    core::ObjectNode* targetNode = mEditor->nodeAtPosition(mPastePos);
+    if (!targetNode || !targetNode->timeLine()) {
+        QMessageBox::warning(this, tr("Selective Paste Key"), tr("Select a destination layer in the timeline."));
+        return;
+    }
+    const int frame = mEditor->pixelToFrame(mPastePos.x());
+    if (!mEditor->pasteJsonKeys(selectedKeys, *targetNode, frame, copiedFrame)) {
+        QMessageBox::warning(
+            this, tr("Selective Paste Key"),
+            tr("The selected keys could not be pasted. Check the destination frame and mesh compatibility.")
+        );
+        return;
+    }
+    update();
 }
 
 void TimeLineEditorWidget::onPasteKeyTriggered(bool) {

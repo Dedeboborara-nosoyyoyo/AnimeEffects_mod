@@ -1,6 +1,7 @@
 #include <QPainter>
 #include "core/ResourceUpdatingWorkspace.h"
 #include "core/TimeKeyExpans.h"
+#include "core/TimeKeyGatherer.h"
 #include "ffd/ffd_Target.h"
 #include "qapplication.h"
 #include "qclipboard.h"
@@ -29,6 +30,10 @@ static const int kDefaultMaxFrame = 600;
 } // namespace
 
 namespace ctrl {
+
+TimeKey* getKeyFromObj(QJsonObject obj, util::LifeLink::Pointee<Project> project, bool isFolder);
+bool hasSameMeshShape(const QJsonObject& aLeft, const QJsonObject& aRight);
+util::Easing::Param objToEasing(QJsonObject obj);
 
 //-------------------------------------------------------------------------------------------------
 TimeLineEditor::TimeLineEditor():
@@ -277,12 +282,147 @@ bool TimeLineEditor::retrieveFocusTargets(core::TimeLineEvent& aEvent) {
     return false;
 }
 
+ObjectNode* TimeLineEditor::nodeAtPosition(const QPoint& aPos) const {
+    for (const TimeLineRow& row : mRows) {
+        if (row.rect.contains(aPos)) {
+            return row.node;
+        }
+    }
+    return nullptr;
+}
+
+bool TimeLineEditor::pasteJsonKeys(
+    const QList<QJsonObject>& aKeys, ObjectNode& aNode, int aFrame, int aCopiedFrame
+) {
+    if (aKeys.isEmpty() || !aNode.timeLine() || aFrame < 0 || mTimeMax < aFrame || aCopiedFrame < 0) {
+        return false;
+    }
+
+    QList<TimeKey*> keys;
+    for (const QJsonObject& keyObject : aKeys) {
+        TimeKey* key = nullptr;
+        if (TimeLine::getTimeKeyType(keyObject["Type"].toString()) == TimeKeyType_FFD) {
+            const QJsonObject ffd = keyObject["FFD"].toObject();
+            const int vertexCount = ffd["VertexCount"].toInt(-1);
+            if (vertexCount <= 0 || ffd["Positions"].toArray().size() != vertexCount ||
+                keyObject["SourceMeshFrame"].toInt(-1) < 0 ||
+                keyObject["SourceMesh"].toObject().isEmpty()) {
+                qDeleteAll(keys);
+                return false;
+            }
+            auto* ffdKey = new FFDKey;
+            ffdKey->data().easing() = objToEasing(keyObject);
+            ffdKey->deserializeFromJson(keyObject);
+            ffdKey->setFrame(keyObject["Frame"].toInt());
+            key = ffdKey;
+        } else {
+            key = getKeyFromObj(keyObject, mProject->pointee(), false);
+        }
+        if (!key) {
+            qDeleteAll(keys);
+            return false;
+        }
+        keys.append(key);
+    }
+
+    const int frameOffset = aFrame - aCopiedFrame;
+    TimeLine& line = *aNode.timeLine();
+    QMap<int, MeshKey*> pastedMeshes;
+    QSet<QString> occupiedSlots;
+    bool valid = true;
+    for (TimeKey* key : keys) {
+        const int newFrame = key->frame() + frameOffset;
+        const QString slot = QString("%1:%2").arg(key->type()).arg(newFrame);
+        if (newFrame < 0 || mTimeMax < newFrame || line.hasTimeKey(key->type(), newFrame) ||
+            occupiedSlots.contains(slot)) {
+            valid = false;
+            break;
+        }
+        occupiedSlots.insert(slot);
+        key->setFrame(newFrame);
+        if (key->type() == TimeKeyType_Mesh) {
+            pastedMeshes.insert(newFrame, static_cast<MeshKey*>(key));
+        }
+    }
+
+    QHash<FFDKey*, MeshKey*> ffdParents;
+    if (valid) {
+        for (int i = 0; i < keys.size(); ++i) {
+            TimeKey* key = keys[i];
+            if (key->type() != TimeKeyType_FFD) {
+                continue;
+            }
+            const QJsonObject sourceMesh = aKeys[i]["SourceMesh"].toObject();
+            const int sourceMeshFrame = aKeys[i]["SourceMeshFrame"].toInt(-1) + frameOffset;
+            MeshKey* targetMesh = nullptr;
+            auto pastedMesh = pastedMeshes.upperBound(sourceMeshFrame);
+            while (pastedMesh != pastedMeshes.begin()) {
+                --pastedMesh;
+                if (hasSameMeshShape(sourceMesh, pastedMesh.value()->data().serializeToJson())) {
+                    targetMesh = pastedMesh.value();
+                    break;
+                }
+            }
+            if (!targetMesh) {
+                targetMesh = static_cast<MeshKey*>(
+                    TimeKeyGatherer::findLastKey(line.map(TimeKeyType_Mesh), Frame(key->frame()))
+                );
+            }
+            if (!targetMesh ||
+                !hasSameMeshShape(sourceMesh, targetMesh->data().serializeToJson())) {
+                valid = false;
+                break;
+            }
+            ffdParents.insert(static_cast<FFDKey*>(key), targetMesh);
+        }
+    }
+
+    if (!valid) {
+        qDeleteAll(keys);
+        return false;
+    }
+
+    mOnUpdatingKey = true;
+    {
+        cmnd::Stack& stack = mProject->commandStack();
+        auto notifier = new TimeLineUtil::Notifier(*mProject);
+        TimeLineEvent event;
+        for (TimeKey* key : keys) {
+            event.pushTarget(aNode, key->type(), key->frame());
+        }
+        event.setType(TimeLineEvent::Type_PushKey);
+        notifier->event() = event;
+
+        cmnd::ScopedMacro macro(stack, CmndName::tr("Paste selected keys"));
+        macro.grabListener(notifier);
+        for (TimeKey* key : keys) {
+            stack.push(new cmnd::GrabNewObject<TimeKey>(key));
+            stack.push(line.createPusher(key->type(), key->frame(), key));
+        }
+        for (auto it = ffdParents.begin(); it != ffdParents.end(); ++it) {
+            stack.push(new cmnd::PushBackTree<TimeKey>(&it.value()->children(), it.key()));
+        }
+    }
+    mOnUpdatingKey = false;
+    clearState();
+    return true;
+}
+
 bool isKeyJsonValid(QJsonObject json) {
     if (json.contains("TargetsSize") && json["TargetsSize"] != 0 && json.contains("Keys") &&
         json.value("Keys").toArray().size() != 0) {
         return true;
     }
     return false;
+}
+
+bool hasSameMeshShape(const QJsonObject& aLeft, const QJsonObject& aRight) {
+    return aLeft["VertexCount"] == aRight["VertexCount"] &&
+           aLeft["Vertices"] == aRight["Vertices"] &&
+           aLeft["EdgeCount"] == aRight["EdgeCount"] &&
+           aLeft["Edges"] == aRight["Edges"] &&
+           aLeft["FaceCount"] == aRight["FaceCount"] &&
+           aLeft["Faces"] == aRight["Faces"];
 }
 
 QVector2D objToVec(QJsonObject obj, QString varName) {
@@ -360,7 +500,10 @@ TimeKey* getKeyFromObj(QJsonObject obj, util::LifeLink::Pointee<Project> project
     }
     case TimeKeyType_Pose: {
         PoseKey* poseKey = new PoseKey;
-        QJsonArray boneArray = obj["Bone"].toArray();
+        QJsonArray boneArray = obj["Poses"].toArray();
+        if (boneArray.isEmpty()) {
+            boneArray = obj["Bone"].toArray();
+        }
         QList<core::Bone2*> bones;
         for (QJsonValue bone : boneArray) {
             QJsonObject boneObj = bone.toObject();
@@ -379,20 +522,14 @@ TimeKey* getKeyFromObj(QJsonObject obj, util::LifeLink::Pointee<Project> project
         }
         MeshKey* meshKey = new MeshKey;
         QJsonObject mesh = obj["Mesh"].toObject();
-        meshKey->data().deserializeFromJson(mesh);
+        if (!meshKey->data().deserializeFromJson(mesh)) {
+            delete meshKey;
+            return nullptr;
+        }
         meshKey->setFrame(obj["Frame"].toInt());
         return meshKey;
     }
     case TimeKeyType_FFD: {
-        /*
-        FFDKey* ffdKey = new FFDKey;
-        ffdKey->data().easing() = objToEasing(obj);
-        ffdKey->deserializeFromJson(obj);
-        ffdKey->setFrame(obj["Frame"].toInt());
-        */
-
-        // Why not? You may be asking yourself.
-        // To that I answer a web of virtual functions and gl shenanigans
         return nullptr;
     }
     case TimeKeyType_Image: {
@@ -421,6 +558,7 @@ TimeKey* getKeyFromObj(QJsonObject obj, util::LifeLink::Pointee<Project> project
         return nullptr;
     }
     }
+    return nullptr;
 }
 
 QList<TimeKey*> TimeLineEditor::getTypesFromCb(util::LifeLink::Pointee<Project> project) {

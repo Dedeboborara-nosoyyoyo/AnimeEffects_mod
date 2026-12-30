@@ -124,6 +124,8 @@ private:
     void onContextMenuRequested(const QPoint& aPos);
     void onCopyKeyTriggered(bool);
     void onCopyCBTriggered(bool);
+    void onSelectiveCopyTriggered(core::TimeKeyType aType);
+    void onSelectivePasteTriggered();
     void onPasteKeyTriggered(bool);
     void onDeleteKeyTriggered(bool);
     void onSelectEasingTriggered(int easingType);
